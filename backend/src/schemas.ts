@@ -125,6 +125,7 @@ export const songInputSchema = z.object({
     .transform((value) => value ?? null),
   language: optionalLanguage,
   energy: optionalInt(1, 5),
+  mood: optionalInt(1, 5),
   singAlong: optionalInt(1, 5),
   rating: optionalInt(1, 5),
   notes: optionalText(5000),
@@ -221,6 +222,9 @@ export const generatorCriteriaSchema = z.object({
   minRating: optionalInt(1, 5),
   energyMin: optionalInt(1, 5),
   energyMax: optionalInt(1, 5),
+  /** Stimmung von–bis; gespeicherte Kriterien von vor der Stimmung haben die Angabe nicht (gilt als egal). */
+  moodMin: optionalInt(1, 5),
+  moodMax: optionalInt(1, 5),
   singAlongMin: optionalInt(1, 5),
   singAlongMax: optionalInt(1, 5),
   yearFrom: optionalInt(1000, 2200),

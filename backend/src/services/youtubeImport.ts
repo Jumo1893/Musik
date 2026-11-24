@@ -77,6 +77,7 @@ export async function importFromYoutube(
       explicit: null,
       language: null,
       energy: null,
+      mood: null,
       singAlong: null,
       rating: null,
       notes: null,

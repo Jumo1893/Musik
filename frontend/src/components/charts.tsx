@@ -235,6 +235,105 @@ export function ColumnChart({ columns }: { columns: Column[] }) {
   );
 }
 
+/* --------------------------------------------------------------- Wärmefeld */
+
+export interface HeatCell {
+  key: string;
+  value: number;
+  tooltipTitle: string;
+  tooltip: TooltipContent['lines'];
+}
+
+export interface HeatRow {
+  key: string | number;
+  /** Beschriftung links neben der Zeile */
+  label: string;
+  cells: HeatCell[];
+}
+
+/** So viele Farbstufen hat das Feld: ein Blau von hell (wenige) nach dunkel (viele). */
+const HEAT_STEPS = 5;
+
+interface HeatGridProps {
+  rows: HeatRow[];
+  /** Beschriftung unter den Spalten */
+  columnLabels: string[];
+  /** Achsentitel links oben und unten, z. B. „Energie ↑“ */
+  yCaption: string;
+  xCaption: ReactNode;
+  /** Nach diesen Spalten bzw. Zeilen (Index ab 0) bleibt etwas mehr Abstand, etwa zwischen Bereichen. */
+  splitAfterColumns?: number[];
+  splitAfterRows?: number[];
+}
+
+/**
+ * Raster mit einer Farbstufe je Anzahl, etwa Songs je Kästchen des Stimmungsfelds. Leere Kästchen
+ * bleiben ohne Füllung; jedes Kästchen nennt seine Zahl und zeigt beim Zeigen einen Tooltip.
+ */
+export function HeatGrid({ rows, columnLabels, yCaption, xCaption, splitAfterColumns = [], splitAfterRows = [] }: HeatGridProps) {
+  const { containerRef, handlers, element } = useTooltip();
+  const max = Math.max(1, ...rows.flatMap((row) => row.cells.map((cell) => cell.value)));
+  const step = (value: number) => (value === 0 ? 0 : Math.max(1, Math.ceil((value / max) * HEAT_STEPS)));
+
+  return (
+    <div className="chart-body" ref={containerRef}>
+      <div className="heat">
+        <span className="heat-caption-y" aria-hidden>
+          {yCaption}
+        </span>
+        <div className="heat-grid" role="list">
+          {rows.map((row, rowIndex) => (
+            <div key={row.key} className={`heat-row ${splitAfterRows.includes(rowIndex) ? 'heat-split-y' : ''}`}>
+              <span className="heat-row-label" aria-hidden>
+                {row.label}
+              </span>
+              {row.cells.map((cell, columnIndex) => {
+                const content = { title: cell.tooltipTitle, lines: cell.tooltip };
+                const classes = [
+                  'heat-cell',
+                  `heat-step-${step(cell.value)}`,
+                  splitAfterColumns.includes(columnIndex) ? 'heat-split-x' : '',
+                ];
+                return (
+                  <span
+                    key={cell.key}
+                    role="listitem"
+                    className={classes.join(' ')}
+                    tabIndex={0}
+                    aria-label={describe(content)}
+                    {...handlers(content)}
+                  >
+                    <span aria-hidden>{cell.value > 0 ? cell.value.toLocaleString('de-DE') : ''}</span>
+                  </span>
+                );
+              })}
+            </div>
+          ))}
+          <div className="heat-row heat-axis" aria-hidden>
+            <span className="heat-row-label" />
+            {columnLabels.map((label, columnIndex) => (
+              <span key={label} className={`heat-column-label ${splitAfterColumns.includes(columnIndex) ? 'heat-split-x' : ''}`}>
+                {label}
+              </span>
+            ))}
+          </div>
+        </div>
+        <span className="heat-caption-x" aria-hidden>
+          {xCaption}
+        </span>
+        <span className="heat-legend" aria-hidden>
+          weniger
+          {Array.from({ length: HEAT_STEPS }, (_, index) => (
+            <span key={index} className={`heat-swatch heat-step-${index + 1}`} />
+          ))}
+          mehr Songs
+        </span>
+      </div>
+      {element}
+    </div>
+  );
+}
+
 /* --------------------------------------------------------- Fortschrittsliste */
 
 export interface MeterRow {

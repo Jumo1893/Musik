@@ -24,10 +24,21 @@ import {
 import type { GenreMatch, LookupResult, Song, SongInput, SongRanking } from '../types.ts';
 import { CategoryFormDialog, suggestCategoryColor } from './CategoryFormDialog.tsx';
 import { GenrePicker } from './GenrePicker.tsx';
+import { MoodField } from './MoodField.tsx';
 import { ConfirmDialog, Modal } from './Modal.tsx';
 import { OnlineSearch, type PickExtras } from './OnlineSearch.tsx';
 import { PreviewButton, stopPreview, YoutubeEmbed } from './PreviewPlayer.tsx';
-import { Artwork, ChipToggle, colorProps, ENERGY_LABELS, Field, RATING_LABELS, ScaleInput, SING_ALONG_LABELS } from './ui.tsx';
+import {
+  Artwork,
+  ChipToggle,
+  colorProps,
+  ENERGY_LABELS,
+  Field,
+  MOOD_LABELS,
+  RATING_LABELS,
+  ScaleInput,
+  SING_ALONG_LABELS,
+} from './ui.tsx';
 import { useOnlineLookup } from './useOnlineLookup.ts';
 
 /** Zustand des Formulars: Texte so, wie sie in den Feldern stehen. */
@@ -45,6 +56,8 @@ interface FormState {
   /** „Deutsch“, „Englisch“, „Instrumental“, eine andere Sprache oder leer */
   language: string;
   energy: number | null;
+  /** Stimmung von 1 (düster) bis 5 (euphorisch); setzt das Stimmungsfeld zusammen mit der Energie */
+  mood: number | null;
   singAlong: number | null;
   rating: number | null;
   notes: string;
@@ -97,6 +110,7 @@ const EMPTY_FORM: FormState = {
   explicit: null,
   language: '',
   energy: null,
+  mood: null,
   singAlong: null,
   rating: null,
   notes: '',
@@ -125,6 +139,7 @@ function formFromSong(song: Song): FormState {
     explicit: song.explicit,
     language: song.language ?? '',
     energy: song.energy,
+    mood: song.mood,
     singAlong: song.singAlong,
     rating: song.rating,
     notes: song.notes ?? '',
@@ -155,6 +170,7 @@ function samePersonalInput(a: FormState, b: FormState): boolean {
     sameIds(a.categoryIds, b.categoryIds) &&
     a.rating === b.rating &&
     a.energy === b.energy &&
+    a.mood === b.mood &&
     a.singAlong === b.singAlong &&
     sameText(a.language, b.language) &&
     sameText(a.notes, b.notes)
@@ -292,6 +308,7 @@ function validate(form: FormState): { input: SongInput | null; errors: Errors } 
       explicit: form.explicit,
       language: textOrNull(form.language),
       energy: form.energy,
+      mood: form.mood,
       singAlong: form.singAlong,
       rating: form.rating,
       notes: textOrNull(form.notes),
@@ -594,14 +611,15 @@ function LanguageField({ id, value, suggestion, onChange }: LanguageFieldProps) 
   );
 }
 
-/** Dezenter Hinweis neben einer Skala: die übliche Stufe ähnlicher Songs (setzt nichts). */
-function ScaleHintNote({ hint, labels }: { hint: ScaleHint; labels: readonly string[] }) {
+/**
+ * Dezenter Hinweis neben einer Skala: die übliche Stufe ähnlicher Songs (setzt nichts). Mit `named`
+ * steht die Bezeichnung statt der Zahl da („meist heiter“).
+ */
+function ScaleHintNote({ hint, labels, named = false }: { hint: ScaleHint; labels: readonly string[]; named?: boolean }) {
+  const label = labels[hint.value - 1] ?? '';
   return (
-    <span
-      className="scale-hint"
-      title={`${hint.count} von ${hint.total} ${hint.basis} haben ${hint.value} – ${labels[hint.value - 1] ?? ''}`}
-    >
-      ähnliche Songs: meist {hint.value}
+    <span className="scale-hint" title={`${hint.count} von ${hint.total} ${hint.basis} haben ${hint.value} – ${label}`}>
+      ähnliche Songs: meist {named ? label : hint.value}
     </span>
   );
 }
@@ -715,6 +733,8 @@ function SongForm({ song, onClose, onOpenSong, initialSearch, onSaved }: SongFor
   const genreIndex = useGenreIndex();
   const categoriesById = useById(categories.data);
   const rankings = useRankingBySong();
+  // Im Stimmungsfeld liegen die übrigen Songs der Bibliothek, der bearbeitete selbst nicht.
+  const fieldSongs = useMemo(() => (songs.data ?? []).filter((other) => other.id !== song?.id), [songs.data, song]);
   // Vorschläge aus ähnlichen Songs der Bibliothek (gleicher Interpret, Untergenre, Hauptgenre und Tempo).
   const suggestions = useMemo(() => {
     const bpm = parseWholeNumber(form.bpm, 20, 400);
@@ -1379,18 +1399,6 @@ function SongForm({ song, onClose, onOpenSong, initialSearch, onSaved }: SongFor
       </div>
       <div className="field span-3">
         <span className="field-label">
-          Energie {suggestions.energy && <ScaleHintNote hint={suggestions.energy} labels={ENERGY_LABELS} />}
-        </span>
-        <ScaleInput
-          variant="levels"
-          groupLabel="Energie"
-          labels={ENERGY_LABELS}
-          value={form.energy}
-          onChange={(value) => set('energy', value)}
-        />
-      </div>
-      <div className="field span-3">
-        <span className="field-label">
           Mitsingen {suggestions.singAlong && <ScaleHintNote hint={suggestions.singAlong} labels={SING_ALONG_LABELS} />}
         </span>
         <ScaleInput
@@ -1400,6 +1408,44 @@ function SongForm({ song, onClose, onOpenSong, initialSearch, onSaved }: SongFor
           value={form.singAlong}
           onChange={(value) => set('singAlong', value)}
         />
+      </div>
+      <div className="field span-6">
+        <span className="field-label" id={`${id}-mood-field`}>
+          Stimmungsfeld
+        </span>
+        <MoodField
+          mood={form.mood}
+          energy={form.energy}
+          songs={fieldSongs}
+          labelledBy={`${id}-mood-field`}
+          onChange={(mood, energy) => setForm((current) => ({ ...current, mood, energy }))}
+        >
+          {/* Beide Skalen bleiben einzeln bedienbar, auch für Screenreader. */}
+          <div className="field">
+            <span className="field-label">
+              Stimmung {suggestions.mood && <ScaleHintNote hint={suggestions.mood} labels={MOOD_LABELS} named />}
+            </span>
+            <ScaleInput
+              variant="levels"
+              groupLabel="Stimmung"
+              labels={MOOD_LABELS}
+              value={form.mood}
+              onChange={(value) => set('mood', value)}
+            />
+          </div>
+          <div className="field">
+            <span className="field-label">
+              Energie {suggestions.energy && <ScaleHintNote hint={suggestions.energy} labels={ENERGY_LABELS} />}
+            </span>
+            <ScaleInput
+              variant="levels"
+              groupLabel="Energie"
+              labels={ENERGY_LABELS}
+              value={form.energy}
+              onChange={(value) => set('energy', value)}
+            />
+          </div>
+        </MoodField>
       </div>
       <LanguageField id={id} value={form.language} suggestion={languageSuggestion} onChange={(value) => set('language', value)} />
     </div>

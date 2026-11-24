@@ -157,6 +157,7 @@ export const SONG_CSV_HEADER = [
   'Tonart',
   'Explicit',
   'Sprache',
+  'Stimmung',
 ];
 
 export function songCsvRow(song: Song, categories: Map<number, Category>): CsvCell[] {
@@ -185,5 +186,6 @@ export function songCsvRow(song: Song, categories: Map<number, Category>): CsvCe
     song.musicalKey,
     song.explicit === null ? null : song.explicit ? 'ja' : 'nein',
     song.language,
+    song.mood,
   ];
 }

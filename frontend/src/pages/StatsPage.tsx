@@ -4,14 +4,17 @@ import {
   BarList,
   ChartCard,
   ColumnChart,
+  HeatGrid,
   MeterList,
   StatTile,
   type BarRow,
   type Column,
+  type HeatRow,
   type TableView,
 } from '../components/charts.tsx';
 import { CategoryChip, EmptyState, ENERGY_LABELS, ErrorNote, LoadingNote, PageHeader, SING_ALONG_LABELS } from '../components/ui.tsx';
 import { DASH, formatDecimal, formatDuration, formatSongCount, formatTotalDuration } from '../lib/format.ts';
+import { ENERGY_STEPS_TOP_DOWN, MOOD_LABELS, MOOD_STEPS, regionOf } from '../lib/moodField.ts';
 import { useStats } from '../queries.ts';
 import type { Stats } from '../types.ts';
 
@@ -55,7 +58,7 @@ function categoryChart(stats: Stats): { rows: BarRow[]; table: TableView } {
   return {
     rows,
     table: {
-      columns: ['Kategorie', 'Songs', 'Gesamtdauer', 'Ø Bewertung', 'Ø Energie', 'Ø Mitsingen', 'Ø BPM'],
+      columns: ['Kategorie', 'Songs', 'Gesamtdauer', 'Ø Bewertung', 'Ø Energie', 'Ø Stimmung', 'Ø Mitsingen', 'Ø BPM'],
       rows: [
         ...stats.byCategory.map((category) => [
           category.name,
@@ -63,11 +66,12 @@ function categoryChart(stats: Stats): { rows: BarRow[]; table: TableView } {
           formatTotalDuration(category.totalDurationSeconds),
           decimalOrDash(category.averageRating),
           decimalOrDash(category.averageEnergy),
+          decimalOrDash(category.averageMood),
           decimalOrDash(category.averageSingAlong),
           category.averageBpm === null ? DASH : number(category.averageBpm),
         ]),
         ...(stats.totals.withoutCategory > 0
-          ? [['Ohne Kategorie', number(stats.totals.withoutCategory), DASH, DASH, DASH, DASH, DASH]]
+          ? [['Ohne Kategorie', number(stats.totals.withoutCategory), DASH, DASH, DASH, DASH, DASH, DASH]]
           : []),
       ],
     },
@@ -266,6 +270,39 @@ function scaleColumns(entries: Array<{ step: number | null; songCount: number }>
   return columns;
 }
 
+/**
+ * Stimmungsfeld: Songs je Kästchen, oben die meiste Energie, rechts die heiterste Stimmung. Es zählen
+ * nur Songs mit beiden Angaben.
+ */
+function moodFieldChart(stats: Stats): { rows: HeatRow[]; table: TableView; inField: number } {
+  const total = stats.totals.songCount;
+  const counts = new Map(stats.byMoodAndEnergy.map((entry) => [`${entry.mood}-${entry.energy}`, entry.songCount]));
+  const rows: HeatRow[] = ENERGY_STEPS_TOP_DOWN.map((energy) => ({
+    key: energy,
+    label: String(energy),
+    cells: MOOD_STEPS.map((mood) => {
+      const count = counts.get(`${mood}-${energy}`) ?? 0;
+      return {
+        key: `${mood}-${energy}`,
+        value: count,
+        tooltipTitle: `${regionOf(mood, energy).name}: Stimmung ${mood}, Energie ${energy}`,
+        tooltip: countLines(count, total),
+      };
+    }),
+  }));
+  return {
+    rows,
+    inField: stats.byMoodAndEnergy.reduce((sum, entry) => sum + entry.songCount, 0),
+    table: {
+      columns: ['Energie', ...MOOD_STEPS.map((mood) => `Stimmung ${mood} – ${MOOD_LABELS[mood - 1]}`)],
+      rows: rows.map((row) => [
+        `${row.label} – ${ENERGY_LABELS[Number(row.label) - 1]}`,
+        ...row.cells.map((cell) => number(cell.value)),
+      ]),
+    },
+  };
+}
+
 export function StatsPage() {
   const stats = useStats();
 
@@ -315,6 +352,7 @@ export function StatsPage() {
     total,
     (step) => `Energie ${step} – ${ENERGY_LABELS[step - 1]}`,
   );
+  const moodField = moodFieldChart(data);
   const singAlongs = scaleColumns(
     data.bySingAlong.map((entry) => ({ step: entry.singAlong, songCount: entry.songCount })),
     total,
@@ -421,6 +459,40 @@ export function StatsPage() {
         </ChartCard>
 
         <ChartCard
+          title="Stimmungsfeld"
+          subtitle="Songs je Kästchen: nach rechts heiterer, nach oben mehr Energie. Zeig auf ein Kästchen für den Namen des Bereichs."
+          {...(moodField.inField > 0 ? { table: moodField.table } : {})}
+        >
+          {moodField.inField > 0 ? (
+            <>
+              <HeatGrid
+                rows={moodField.rows}
+                columnLabels={MOOD_STEPS.map(String)}
+                yCaption="Energie ↑"
+                xCaption={
+                  <>
+                    <span>← düster</span>
+                    <span>Stimmung</span>
+                    <span>heiter →</span>
+                  </>
+                }
+                splitAfterColumns={[1, 2]}
+                splitAfterRows={[1, 2]}
+              />
+              {total - moodField.inField > 0 && (
+                <p className="chart-note">
+                  {formatSongCount(total - moodField.inField)} ohne Stimmung oder Energie {total - moodField.inField === 1 ? 'fehlt' : 'fehlen'} im Feld.
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="chart-empty">
+              Noch kein Song mit Stimmung und Energie. Im Song-Dialog setzt ein Klick ins Stimmungsfeld beides.
+            </p>
+          )}
+        </ChartCard>
+
+        <ChartCard
           title="Mitsingen"
           subtitle="Anzahl Songs je Stufe von 1 (lieber zuhören) bis 5 (lauthals mitsingen)."
           table={tableFromColumns('Mitsingen', singAlongs, total)}
@@ -478,6 +550,7 @@ export function StatsPage() {
               },
               { key: 'rating', label: 'Mit Bewertung', value: rated, total },
               { key: 'energy', label: 'Mit Energie-Angabe', value: total - totals.withoutEnergy, total },
+              { key: 'mood', label: 'Mit Stimmungs-Angabe', value: total - totals.withoutMood, total },
               { key: 'singAlong', label: 'Mit Mitsingen-Angabe', value: total - totals.withoutSingAlong, total },
               { key: 'language', label: 'Mit Sprach-Angabe', value: total - totals.withoutLanguage, total },
               { key: 'duration', label: 'Mit Dauer', value: total - totals.withoutDuration, total },

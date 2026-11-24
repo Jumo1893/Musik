@@ -23,6 +23,7 @@ function song(overrides: Partial<GeneratorSong> = {}): GeneratorSong {
     genres: ['Pop'],
     mainGenres: ['Pop'],
     energy: 3,
+    mood: 3,
     singAlong: 3,
     rating: 3,
     explicit: null,
@@ -149,6 +150,28 @@ describe('Filter', () => {
     assert.deepEqual(ids(pick(all, { singAlongMax: 2 })), ids([listen, hum]));
     assert.deepEqual(ids(pick(all, { singAlongMin: 5, singAlongMax: 2 })), ids([hum, chorus, loud]), 'vertauschte Grenzen');
     assert.deepEqual(ids(pick(all, { singAlongMin: 4, energyMax: 2 })), [], 'beide Skalen gelten zugleich');
+  });
+
+  test('Stimmungsbereich schließt Songs ohne Angabe aus und gilt zusammen mit der Energie', () => {
+    const gloomy = song({ mood: 1, energy: 2 });
+    const mixed = song({ mood: 3, energy: 3 });
+    const cheerful = song({ mood: 4, energy: 3 });
+    const euphoric = song({ mood: 5, energy: 5 });
+    const unknown = song({ mood: null, energy: 3 });
+    const all = [gloomy, mixed, cheerful, euphoric, unknown];
+    assert.deepEqual(ids(pick(all, { moodMin: 4 })), ids([cheerful, euphoric]));
+    assert.deepEqual(ids(pick(all, { moodMax: 3 })), ids([gloomy, mixed]));
+    assert.deepEqual(ids(pick(all, { moodMin: 5, moodMax: 3 })), ids([mixed, cheerful, euphoric]), 'vertauschte Grenzen');
+    // Bereich „fröhlich“: Stimmung 4–5 bei Energie 3
+    assert.deepEqual(ids(pick(all, { moodMin: 4, moodMax: 5, energyMin: 3, energyMax: 3 })), [cheerful.id]);
+  });
+
+  test('gespeicherte Kriterien ohne Stimmung lassen alle Songs zu', () => {
+    const all = [song({ mood: 1 }), song({ mood: null }), song({ mood: 5 })];
+    const old = generatorCriteriaSchema.parse({ seed: 1, energyMin: null });
+    assert.equal(old.moodMin, null);
+    assert.equal(old.moodMax, null);
+    assert.equal(generatePlaylist(all, old).candidateCount, 3);
   });
 
   test('„ohne explizite Texte“ lässt nur bekannt explizite Songs weg', () => {

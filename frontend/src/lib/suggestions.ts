@@ -40,6 +40,7 @@ export interface ScaleHint {
 export interface LibrarySuggestions {
   categories: CategorySuggestion[];
   energy: ScaleHint | null;
+  mood: ScaleHint | null;
   singAlong: ScaleHint | null;
 }
 
@@ -186,6 +187,7 @@ export function librarySuggestions(
   return {
     categories: suggestCategories(groups, categories, selected),
     energy: scaleHint(groups, (song) => song.energy),
+    mood: scaleHint(groups, (song) => song.mood),
     singAlong: scaleHint(groups, (song) => song.singAlong),
   };
 }

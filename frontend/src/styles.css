@@ -43,6 +43,18 @@
   --meter-track: #cde2fb;
   --star: #c98500;
 
+  /* Wärmefeld (Anzahl je Kästchen): ein Blau von hell nach dunkel, dazu die Schrift, die darauf lesbar ist */
+  --heat-1: #cde2fb;
+  --heat-2: #86b6ef;
+  --heat-3: #3987e5;
+  --heat-4: #1c5cab;
+  --heat-5: #0d366b;
+  --heat-ink-1: #0b0b0b;
+  --heat-ink-2: #0b0b0b;
+  --heat-ink-3: #ffffff;
+  --heat-ink-4: #ffffff;
+  --heat-ink-5: #ffffff;
+
   --radius: 8px;
   --radius-large: 12px;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 12px 32px rgba(0, 0, 0, 0.12);
@@ -82,6 +94,18 @@
     --series-1: #3987e5;
     --meter-track: #104281;
     --star: #eda100;
+
+    /* Im dunklen Schema liegen wenige Songs nah am Hintergrund, viele leuchten hell. */
+    --heat-1: #104281;
+    --heat-2: #1c5cab;
+    --heat-3: #2a78d6;
+    --heat-4: #6da7ec;
+    --heat-5: #b7d3f6;
+    --heat-ink-1: #f0efec;
+    --heat-ink-2: #f0efec;
+    --heat-ink-3: #f0efec;
+    --heat-ink-4: #0d0d0d;
+    --heat-ink-5: #0d0d0d;
 
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.5);
   }
@@ -3640,4 +3664,321 @@ code {
   .compare-secondary .button {
     white-space: normal;
   }
+}
+
+/* ------------------------------------------------------------ Stimmungsfeld */
+
+/* Song-Dialog: links das Feld, rechts beide Skalen einzeln und die Songs im gezeigten Kästchen */
+.mood-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px 20px;
+}
+
+.mood-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(100%, 330px);
+}
+
+.mood-axis-y,
+.mood-axis-x {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.mood-axis-x {
+  display: flex;
+  justify-content: space-between;
+  padding-left: 17px;
+}
+
+.mood-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mood-row {
+  display: grid;
+  grid-template-columns: 14px repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.mood-row-label {
+  align-self: center;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.mood-gridcell {
+  display: flex;
+  min-width: 0;
+}
+
+.mood-cell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  height: 46px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Die neun Bereiche wechseln sich in zwei Tönen ab, damit man sie ohne Beschriftung erkennt. */
+.mood-region-a {
+  background: var(--surface-sunken);
+}
+
+.mood-region-b {
+  background: var(--surface-raised);
+}
+
+.mood-cell:hover {
+  border-color: var(--text-muted);
+}
+
+/* Ist nur Stimmung oder nur Energie gesetzt, ist ihre Spalte bzw. Zeile leicht markiert. */
+.mood-cell.mood-cell-line {
+  background: color-mix(in srgb, var(--accent-soft) 60%, var(--surface-raised));
+}
+
+.mood-cell.mood-cell-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.mood-covers {
+  display: flex;
+}
+
+.mood-covers .artwork {
+  border-radius: 4px;
+  box-shadow: 0 0 0 1.5px var(--surface-raised);
+}
+
+.mood-covers .artwork + .artwork {
+  margin-left: -6px;
+}
+
+.mood-more {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.mood-side {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mood-info {
+  min-height: 112px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+}
+
+.mood-info-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0 0 6px;
+  font-size: 13.5px;
+}
+
+.mood-info-cell {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.mood-info-songs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mood-info-songs li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.mood-info-text {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.mood-info-song,
+.mood-info-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mood-info-artist {
+  color: var(--text-secondary);
+}
+
+/* Generator: Schnellwahl der neun Bereiche, angeordnet wie das Feld */
+.region-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 420px;
+}
+
+.region-button {
+  justify-content: center;
+}
+
+/* Auswertung: das Stimmungsfeld als Wärmefeld */
+.heat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 400px;
+}
+
+.heat-caption-y,
+.heat-caption-x,
+.heat-legend {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.heat-caption-x {
+  display: flex;
+  justify-content: space-between;
+  padding-left: 21px;
+}
+
+.heat-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.heat-row {
+  display: grid;
+  grid-template-columns: 18px repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.heat-row-label,
+.heat-column-label {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.heat-row-label {
+  align-self: center;
+}
+
+.heat-cell {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.heat-cell:hover,
+.heat-cell:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+/* Etwas mehr Abstand zwischen den Bereichen des Feldes */
+.heat-split-x {
+  margin-right: 4px;
+}
+
+.heat-row.heat-split-y {
+  margin-bottom: 4px;
+}
+
+.heat-step-0 {
+  border: 1px dashed var(--border-strong);
+}
+
+.heat-step-1 {
+  background: var(--heat-1);
+  color: var(--heat-ink-1);
+}
+
+.heat-step-2 {
+  background: var(--heat-2);
+  color: var(--heat-ink-2);
+}
+
+.heat-step-3 {
+  background: var(--heat-3);
+  color: var(--heat-ink-3);
+}
+
+.heat-step-4 {
+  background: var(--heat-4);
+  color: var(--heat-ink-4);
+}
+
+.heat-step-5 {
+  background: var(--heat-5);
+  color: var(--heat-ink-5);
+}
+
+.heat-legend {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 6px;
+}
+
+.heat-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.heat-swatch:first-child {
+  margin-left: 4px;
+}
+
+.heat-swatch:last-child {
+  margin-right: 4px;
+}
+
+.chart-note {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
 }

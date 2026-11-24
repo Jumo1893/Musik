@@ -340,6 +340,7 @@ describe('API', { skip: unavailable ?? false }, () => {
         explicit: false,
         language: ' englisch ',
         energy: 2,
+        mood: 2,
         singAlong: 4,
         rating: 5,
         notes: 'Gänsehaut',
@@ -357,6 +358,7 @@ describe('API', { skip: unavailable ?? false }, () => {
       assert.equal(created.durationSeconds, 217);
       assert.equal(created.rating, 5);
       assert.equal(created.energy, 2);
+      assert.equal(created.mood, 2);
       assert.equal(created.singAlong, 4);
       assert.equal(created.musicalKey, 'C♯/D♭');
       assert.equal(created.explicit, false);
@@ -376,6 +378,7 @@ describe('API', { skip: unavailable ?? false }, () => {
       assert.equal(created.musicalKey, null);
       assert.equal(created.explicit, null, 'unbekannt, solange nichts angegeben ist');
       assert.equal(created.language, null);
+      assert.equal(created.mood, null);
       assert.deepEqual(created.categoryIds, []);
     });
 
@@ -423,7 +426,7 @@ describe('API', { skip: unavailable ?? false }, () => {
     });
 
     test('ändert einen Song samt Kategorien', async () => {
-      const created = await createSong({ title: 'Alt', artist: 'x', rating: 2, singAlong: 3, categoryIds: [CALM, LOUD] });
+      const created = await createSong({ title: 'Alt', artist: 'x', rating: 2, singAlong: 3, mood: 5, categoryIds: [CALM, LOUD] });
       const updated = await api('PUT', `/api/songs/${created.id}`, {
         title: 'Neu',
         artist: 'x',
@@ -434,6 +437,7 @@ describe('API', { skip: unavailable ?? false }, () => {
       assert.equal(updated.body.title, 'Neu');
       assert.equal(updated.body.rating, null, 'nicht mitgeschickte Felder werden geleert');
       assert.equal(updated.body.singAlong, null);
+      assert.equal(updated.body.mood, null);
       assert.equal(updated.body.energy, 4);
       assert.deepEqual(updated.body.categoryIds, [SUMMER]);
       assert.equal(updated.body.createdAt, created.createdAt);
@@ -785,6 +789,26 @@ describe('API', { skip: unavailable ?? false }, () => {
       const invalid = await api('POST', '/api/playlists/generate', { order: 'rückwärts' });
       assert.equal(invalid.status, 400);
     });
+
+    test('der Generator filtert nach Stimmung; gespeicherte Kriterien behalten sie', async () => {
+      const cheerful = await createSong({ title: 'Fröhlich', artist: 'a', mood: 4, energy: 3 });
+      await createSong({ title: 'Euphorisch', artist: 'b', mood: 5, energy: 5 });
+      await createSong({ title: 'Traurig', artist: 'c', mood: 1, energy: 2 });
+      await createSong({ title: 'Ohne Stimmung', artist: 'd', energy: 3 });
+
+      // Bereich „fröhlich“: Stimmung 4–5, Energie 3
+      const criteria = { moodMin: 4, moodMax: 5, energyMin: 3, energyMax: 3, seed: 1 };
+      const generated = await api('POST', '/api/playlists/generate', criteria);
+      assert.equal(generated.status, 200);
+      assert.deepEqual(generated.body.songIds, [cheerful.id]);
+
+      assert.equal((await api('POST', '/api/playlists/generate', { moodMin: 6 })).status, 400);
+
+      const saved = await api('POST', '/api/playlists', { name: 'Fröhlich', songIds: [cheerful.id], criteria });
+      assert.equal(saved.status, 201);
+      assert.equal(saved.body.criteria.moodMin, 4);
+      assert.equal(saved.body.criteria.moodMax, 5);
+    });
   });
 
   describe('Auswertung', () => {
@@ -803,12 +827,14 @@ describe('API', { skip: unavailable ?? false }, () => {
         withoutDuration: 0,
         withoutRating: 0,
         withoutEnergy: 0,
+        withoutMood: 0,
         withoutSingAlong: 0,
         withoutLanguage: 0,
         withoutLinks: 0,
       });
       assert.deepEqual(body.topArtists, []);
       assert.deepEqual(body.bySingAlong, []);
+      assert.deepEqual(body.byMoodAndEnergy, []);
       assert.deepEqual(body.byLanguage, []);
       assert.deepEqual(body.byDecade, []);
       assert.equal(body.byCategory.length, 3);
@@ -823,6 +849,7 @@ describe('API', { skip: unavailable ?? false }, () => {
         genres: ['Pop'],
         rating: 5,
         energy: 4,
+        mood: 5,
         singAlong: 5,
         bpm: 120,
         language: 'Englisch',
@@ -837,6 +864,7 @@ describe('API', { skip: unavailable ?? false }, () => {
         genres: ['pop', 'Dance'],
         rating: 4,
         energy: 2,
+        mood: 2,
         singAlong: 2,
         bpm: 100,
         language: 'Schwedisch',
@@ -848,6 +876,7 @@ describe('API', { skip: unavailable ?? false }, () => {
         durationSeconds: 450,
         releaseYear: 1982,
         genres: ['Rock'],
+        mood: 3,
         singAlong: 5,
         language: 'instrumental',
         categoryIds: [CALM],
@@ -869,6 +898,7 @@ describe('API', { skip: unavailable ?? false }, () => {
         withoutDuration: 1,
         withoutRating: 2,
         withoutEnergy: 2,
+        withoutMood: 1,
         withoutSingAlong: 1,
         withoutLanguage: 1,
         withoutLinks: 3,
@@ -885,13 +915,16 @@ describe('API', { skip: unavailable ?? false }, () => {
       const summer = body.byCategory.find((row: Json) => row.name === 'Sommer');
       assert.equal(summer.averageRating, 4.5);
       assert.equal(summer.averageEnergy, 3);
+      assert.equal(summer.averageMood, 3.5);
       assert.equal(summer.averageSingAlong, 3.5);
       assert.equal(summer.averageBpm, 110);
       const loud = body.byCategory.find((row: Json) => row.name === 'laut');
       assert.equal(loud.averageRating, null);
       assert.equal(loud.averageSingAlong, null);
+      assert.equal(loud.averageMood, null);
       const calm = body.byCategory.find((row: Json) => row.name === 'ruhig');
       assert.equal(calm.averageSingAlong, 4);
+      assert.equal(calm.averageMood, 3.3);
 
       assert.deepEqual(body.topArtists, [
         { artist: 'ABBA', songCount: 2, totalDurationSeconds: 300 },
@@ -922,6 +955,11 @@ describe('API', { skip: unavailable ?? false }, () => {
         { energy: 2, songCount: 1 },
         { energy: 4, songCount: 1 },
         { energy: null, songCount: 2 },
+      ]);
+      // Song c hat eine Stimmung, aber keine Energie – im Feld fehlt er.
+      assert.deepEqual(body.byMoodAndEnergy, [
+        { mood: 5, energy: 4, songCount: 1 },
+        { mood: 2, energy: 2, songCount: 1 },
       ]);
       assert.deepEqual(body.bySingAlong, [
         { singAlong: 2, songCount: 1 },

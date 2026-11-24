@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Category, GeneratorCriteria, GenreInfo, Song, SongRanking } from '../types.ts';
-import { describeCriteria, EMPTY_CRITERIA } from './criteria.ts';
+import { describeCriteria, EMPTY_CRITERIA, suggestPlaylistName } from './criteria.ts';
 import { toCsv, toFilename } from './csv.ts';
 import { formatCount, formatDuration, formatRelativeTime, formatTotalDuration, parseDuration } from './format.ts';
 import {
@@ -21,6 +21,15 @@ import {
   YOUTUBE_QUEUE_LIMIT,
 } from './links.ts';
 import { duplicateFinder } from './songMatching.ts';
+import {
+  MOOD_REGIONS,
+  moveInField,
+  regionCriteria,
+  regionOf,
+  regionOfCriteria,
+  regionPosition,
+  songsByCell,
+} from './moodField.ts';
 import {
   compareActionForKey,
   describePlace,
@@ -63,6 +72,7 @@ function song(overrides: Partial<Song> = {}): Song {
     explicit: null,
     language: null,
     energy: null,
+    mood: null,
     singAlong: null,
     rating: null,
     notes: null,
@@ -350,6 +360,7 @@ describe('Songliste', () => {
         ...hurt,
         durationSeconds: 217,
         energy: 2,
+        mood: 1,
         singAlong: 4,
         rating: 5,
         genres: ['Country Rock', 'Folk'],
@@ -363,6 +374,9 @@ describe('Songliste', () => {
     expect(row[7]).toBe('Rock, Country, Folk');
     expect(SONG_CSV_HEADER.slice(9, 13)).toEqual(['Energie', 'Mitsingen', 'Bewertung', 'Kategorien']);
     expect(row.slice(9, 13)).toEqual([2, 4, 5, 'Abend, ruhig']);
+    // Neue Spalten kommen ans Ende, damit vorhandene Auswertungen der Datei weiter passen.
+    expect(SONG_CSV_HEADER.at(-1)).toBe('Stimmung');
+    expect(row.at(-1)).toBe(1);
     expect(row).toHaveLength(SONG_CSV_HEADER.length);
   });
 });
@@ -382,6 +396,108 @@ describe('Generator-Kriterien', () => {
   test('describeCriteria kommt mit Kriterien von vor dem Mitsingen-Filter zurecht', () => {
     const { singAlongMin: _min, singAlongMax: _max, ...old } = { ...EMPTY_CRITERIA, targetMinutes: null, energyMax: 2 };
     expect(describeCriteria(old as GeneratorCriteria, categories)).toEqual(['Energie bis 2']);
+  });
+});
+
+describe('Stimmungsfeld', () => {
+  const categories = new Map<number, Category>([
+    [1, { id: 1, name: 'Party', color: '#eb6834', description: null, songCount: 0 }],
+  ]);
+  const criteria = (overrides: Partial<GeneratorCriteria>): GeneratorCriteria => ({
+    ...EMPTY_CRITERIA,
+    targetMinutes: null,
+    ...overrides,
+  });
+
+  test('die neun Bereiche decken jedes Kästchen genau einmal ab', () => {
+    expect(MOOD_REGIONS.map((region) => region.name)).toEqual([
+      'wütend',
+      'aufpushend',
+      'euphorisch',
+      'melancholisch',
+      'bittersüß',
+      'fröhlich',
+      'traurig',
+      'nachdenklich',
+      'entspannt',
+    ]);
+    for (let mood = 1; mood <= 5; mood++) {
+      for (let energy = 1; energy <= 5; energy++) {
+        const matching = MOOD_REGIONS.filter(
+          (region) =>
+            mood >= region.moodMin && mood <= region.moodMax && energy >= region.energyMin && energy <= region.energyMax,
+        );
+        expect(matching).toHaveLength(1);
+        expect(regionOf(mood, energy)).toBe(matching[0]);
+      }
+    }
+  });
+
+  test('Bereiche laut Story: nach rechts heiterer, nach oben mehr Energie', () => {
+    expect(regionOf(4, 3).name).toBe('fröhlich');
+    expect(regionOf(5, 3).name).toBe('fröhlich');
+    expect(regionOf(1, 5).name).toBe('wütend');
+    expect(regionOf(3, 4).name).toBe('aufpushend');
+    expect(regionOf(2, 3).name).toBe('melancholisch');
+    expect(regionOf(3, 3).name).toBe('bittersüß');
+    expect(regionOf(1, 1).name).toBe('traurig');
+    expect(regionOf(3, 2).name).toBe('nachdenklich');
+    expect(regionOf(5, 1).name).toBe('entspannt');
+    expect(regionPosition(regionOf(5, 5))).toEqual({ row: 0, column: 2 });
+    expect(regionPosition(regionOf(1, 1))).toEqual({ row: 2, column: 0 });
+  });
+
+  test('die Schnellwahl „fröhlich“ setzt Stimmung 4–5 und Energie 3 und wird wiedererkannt', () => {
+    const cheerful = MOOD_REGIONS.find((region) => region.name === 'fröhlich')!;
+    expect(regionCriteria(cheerful)).toEqual({ moodMin: 4, moodMax: 5, energyMin: 3, energyMax: 3 });
+    expect(regionOfCriteria(regionCriteria(cheerful))).toBe(cheerful);
+    // Geweitet ist es kein Bereich mehr.
+    expect(regionOfCriteria({ ...regionCriteria(cheerful), energyMax: 4 })).toBeNull();
+    // Gespeicherte Kriterien von vor der Stimmung
+    expect(regionOfCriteria({ energyMin: 3, energyMax: 3 })).toBeNull();
+  });
+
+  test('describeCriteria nennt einen Bereich beim Namen, sonst Stimmung und Energie einzeln', () => {
+    expect(describeCriteria(criteria({ moodMin: 4, moodMax: 5, energyMin: 3, energyMax: 3 }), categories)).toEqual([
+      'fröhlich (Stimmung 4–5, Energie 3)',
+    ]);
+    expect(describeCriteria(criteria({ moodMin: 4, energyMin: 2, energyMax: 4 }), categories)).toEqual([
+      'Stimmung ab 4',
+      'Energie 2–4',
+    ]);
+    const { moodMin: _min, moodMax: _max, ...old } = criteria({ energyMax: 2 });
+    expect(describeCriteria(old as GeneratorCriteria, categories)).toEqual(['Energie bis 2']);
+  });
+
+  test('der Namensvorschlag nimmt den Bereich, wenn keine Kategorie gewählt ist', () => {
+    const relaxed = criteria({ moodMin: 4, moodMax: 5, energyMin: 1, energyMax: 2 });
+    expect(suggestPlaylistName(relaxed, categories)).toBe('entspannt');
+    expect(suggestPlaylistName({ ...relaxed, includeCategoryIds: [1] }, categories)).toBe('Party');
+    expect(suggestPlaylistName(criteria({ moodMin: 4 }), categories, new Date('2026-11-24T12:00:00Z'))).toBe(
+      'Playlist vom 24.11.2026',
+    );
+  });
+
+  test('Pfeiltasten wandern durchs Feld und bleiben am Rand stehen', () => {
+    expect(moveInField(3, 3, 'ArrowRight')).toEqual({ mood: 4, energy: 3 });
+    expect(moveInField(3, 3, 'ArrowUp')).toEqual({ mood: 3, energy: 4 });
+    expect(moveInField(3, 3, 'ArrowDown')).toEqual({ mood: 3, energy: 2 });
+    expect(moveInField(1, 5, 'ArrowLeft')).toEqual({ mood: 1, energy: 5 });
+    expect(moveInField(1, 5, 'ArrowUp')).toEqual({ mood: 1, energy: 5 });
+    expect(moveInField(2, 2, 'End')).toEqual({ mood: 5, energy: 2 });
+    expect(moveInField(2, 2, 'Home')).toEqual({ mood: 1, energy: 2 });
+    expect(moveInField(2, 2, 'Enter')).toBeNull();
+  });
+
+  test('im Feld liegen nur Songs mit Stimmung und Energie', () => {
+    const a = song({ mood: 4, energy: 3 });
+    const b = song({ mood: 4, energy: 3 });
+    const c = song({ mood: 1, energy: 5 });
+    const withoutEnergy = song({ mood: 2, energy: null });
+    const withoutMood = song({ mood: null, energy: 2 });
+    const cells = songsByCell([a, b, c, withoutEnergy, withoutMood]);
+    expect([...cells.keys()].sort()).toEqual(['1-5', '4-3']);
+    expect(cells.get('4-3')).toEqual([a, b]);
   });
 });
 
@@ -663,9 +779,9 @@ describe('Vorschläge aus ähnlichen Songs', () => {
 
   test('gleicher Interpret: ab zwei Songs und wenn mindestens die Hälfte die Kategorie hat', () => {
     const library = [
-      cash({ categoryIds: [MELANCHOLY, CALM], energy: 2 }),
-      cash({ categoryIds: [MELANCHOLY], energy: 2 }),
-      cash({ categoryIds: [MELANCHOLY, PARTY], energy: 4 }),
+      cash({ categoryIds: [MELANCHOLY, CALM], energy: 2, mood: 2 }),
+      cash({ categoryIds: [MELANCHOLY], energy: 2, mood: 1 }),
+      cash({ categoryIds: [MELANCHOLY, PARTY], energy: 4, mood: 2 }),
       cash({ categoryIds: [] }),
       song({ artist: 'Nine Inch Nails', categoryIds: [PARTY] }),
     ];
@@ -673,6 +789,7 @@ describe('Vorschläge aus ähnlichen Songs', () => {
     expect(result.categories.map((item) => item.categoryId)).toEqual([MELANCHOLY]);
     expect(result.categories[0]!.reason).toBe('3 von 3 Songs von Johnny Cash haben „melancholisch“');
     expect(result.energy).toEqual({ value: 2, count: 2, total: 3, basis: 'Songs von Johnny Cash' });
+    expect(result.mood).toEqual({ value: 2, count: 2, total: 3, basis: 'Songs von Johnny Cash' });
     expect(result.singAlong).toBeNull();
 
     // Schon gewählte Kategorien werden nicht noch einmal vorgeschlagen.
@@ -707,6 +824,7 @@ describe('Vorschläge aus ähnlichen Songs', () => {
     expect(librarySuggestions([self, other], target({ id: self.id }), categories)).toEqual({
       categories: [],
       energy: null,
+      mood: null,
       singAlong: null,
     });
     expect(librarySuggestions([self, other], target({ artist: 'Niemand' }), categories).categories).toEqual([]);
@@ -730,9 +848,10 @@ describe('Tonart und explizite Texte', () => {
       'ohne explizite Texte',
     ]);
     const row = songCsvRow(song({ musicalKey: 'C♯/D♭', explicit: true }), new Map());
-    expect(SONG_CSV_HEADER.slice(-3, -1)).toEqual(['Tonart', 'Explicit']);
-    expect(row.slice(-3, -1)).toEqual(['C♯/D♭', 'ja']);
-    expect(songCsvRow(song({ explicit: null }), new Map()).at(-2)).toBeNull();
+    const key = SONG_CSV_HEADER.indexOf('Tonart');
+    expect(SONG_CSV_HEADER[key + 1]).toBe('Explicit');
+    expect(row.slice(key, key + 2)).toEqual(['C♯/D♭', 'ja']);
+    expect(songCsvRow(song({ explicit: null }), new Map())[key + 1]).toBeNull();
   });
 });
 
@@ -770,8 +889,7 @@ describe('Sprache', () => {
     expect(describeCriteria({ ...EMPTY_CRITERIA, targetMinutes: null, languages: ['Deutsch', 'Instrumental'] }, new Map())).toEqual([
       'Sprache: Deutsch, Instrumental',
     ]);
-    expect(songCsvRow(german, new Map()).at(-1)).toBe('Deutsch');
-    expect(SONG_CSV_HEADER.at(-1)).toBe('Sprache');
+    expect(songCsvRow(german, new Map())[SONG_CSV_HEADER.indexOf('Sprache')]).toBe('Deutsch');
   });
 });
 

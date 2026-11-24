@@ -18,6 +18,7 @@ const TOTALS = `
          (count(*) FILTER (WHERE duration_seconds IS NULL))::integer AS without_duration,
          (count(*) FILTER (WHERE rating IS NULL))::integer   AS without_rating,
          (count(*) FILTER (WHERE energy IS NULL))::integer   AS without_energy,
+         (count(*) FILTER (WHERE mood IS NULL))::integer     AS without_mood,
          (count(*) FILTER (WHERE sing_along IS NULL))::integer AS without_sing_along,
          (count(*) FILTER (WHERE language IS NULL))::integer AS without_language,
          (count(*) FILTER (WHERE apple_music_url IS NULL
@@ -31,6 +32,7 @@ const BY_CATEGORY = `
          COALESCE(sum(s.duration_seconds), 0)::integer AS total_duration_seconds,
          round(avg(s.rating), 1)::float8              AS average_rating,
          round(avg(s.energy), 1)::float8              AS average_energy,
+         round(avg(s.mood), 1)::float8                AS average_mood,
          round(avg(s.sing_along), 1)::float8          AS average_sing_along,
          round(avg(s.bpm))::integer                   AS average_bpm
     FROM categories c
@@ -84,6 +86,14 @@ const BY_RATING = `
 const BY_ENERGY = `
   SELECT energy, count(*)::integer AS song_count FROM songs GROUP BY energy ORDER BY energy NULLS LAST`;
 
+// Stimmungsfeld: nur Songs mit Stimmung und Energie, leere Kästchen fehlen; oben die meiste Energie.
+const BY_MOOD_AND_ENERGY = `
+  SELECT mood, energy, count(*)::integer AS song_count
+    FROM songs
+   WHERE mood IS NOT NULL AND energy IS NOT NULL
+   GROUP BY mood, energy
+   ORDER BY energy DESC, mood`;
+
 const BY_SING_ALONG = `
   SELECT sing_along, count(*)::integer AS song_count FROM songs GROUP BY sing_along ORDER BY sing_along NULLS LAST`;
 
@@ -122,6 +132,7 @@ export function statsRouter(pool: Pool): Router {
     const byDecade = (await pool.query(BY_DECADE)).rows;
     const byRating = (await pool.query(BY_RATING)).rows;
     const byEnergy = (await pool.query(BY_ENERGY)).rows;
+    const byMoodAndEnergy = (await pool.query(BY_MOOD_AND_ENERGY)).rows;
     const bySingAlong = (await pool.query(BY_SING_ALONG)).rows;
     const byLanguage = (await pool.query(BY_LANGUAGE)).rows;
     const byDurationMinute = (await pool.query(BY_DURATION_MINUTE)).rows;
@@ -140,6 +151,7 @@ export function statsRouter(pool: Pool): Router {
         withoutDuration: totals.without_duration,
         withoutRating: totals.without_rating,
         withoutEnergy: totals.without_energy,
+        withoutMood: totals.without_mood,
         withoutSingAlong: totals.without_sing_along,
         withoutLanguage: totals.without_language,
         withoutLinks: totals.without_links,
@@ -152,6 +164,7 @@ export function statsRouter(pool: Pool): Router {
         totalDurationSeconds: row.total_duration_seconds,
         averageRating: row.average_rating,
         averageEnergy: row.average_energy,
+        averageMood: row.average_mood,
         averageSingAlong: row.average_sing_along,
         averageBpm: row.average_bpm,
       })),
@@ -165,6 +178,7 @@ export function statsRouter(pool: Pool): Router {
       byDecade: byDecade.map((row) => ({ decade: row.decade, songCount: row.song_count })),
       byRating: byRating.map((row) => ({ rating: row.rating, songCount: row.song_count })),
       byEnergy: byEnergy.map((row) => ({ energy: row.energy, songCount: row.song_count })),
+      byMoodAndEnergy: byMoodAndEnergy.map((row) => ({ mood: row.mood, energy: row.energy, songCount: row.song_count })),
       bySingAlong: bySingAlong.map((row) => ({ singAlong: row.sing_along, songCount: row.song_count })),
       byLanguage: byLanguage.map((row) => ({ language: row.language, songCount: row.song_count })),
       byDurationMinute: byDurationMinute.map((row) => ({ minute: row.minute, songCount: row.song_count })),

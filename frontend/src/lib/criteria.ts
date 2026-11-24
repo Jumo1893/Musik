@@ -1,6 +1,7 @@
 // Kriterien des Playlist-Generators: Standardwerte und Beschreibung in Worten.
 
 import type { Category, GeneratorCriteria, PlaylistOrder } from '../types.ts';
+import { describeRegionRange, regionOfCriteria } from './moodField.ts';
 
 export const ORDER_OPTIONS: Array<{ value: PlaylistOrder; label: string; hint: string }> = [
   { value: 'shuffle', label: 'Gemischt', hint: 'Zufällige Reihenfolge; derselbe Interpret läuft nie zweimal hintereinander.' },
@@ -19,6 +20,8 @@ export const EMPTY_CRITERIA: GeneratorCriteria = {
   minRating: null,
   energyMin: null,
   energyMax: null,
+  moodMin: null,
+  moodMax: null,
   singAlongMin: null,
   singAlongMax: null,
   yearFrom: null,
@@ -65,8 +68,16 @@ export function describeCriteria(criteria: GeneratorCriteria, categories: Map<nu
     parts.push(criteria.minRating === 5 ? '5 Sterne' : `mindestens ${criteria.minRating} ${criteria.minRating === 1 ? 'Stern' : 'Sterne'}`);
   }
 
-  const energy = range(criteria.energyMin, criteria.energyMax, 'Energie ');
-  if (energy) parts.push(energy);
+  // Ein Bereich des Stimmungsfelds heißt beim Namen, sonst stehen Stimmung und Energie einzeln da.
+  // Playlists von vor der Stimmung haben die Angabe gar nicht.
+  const region = regionOfCriteria(criteria);
+  if (region) parts.push(`${region.name} (${describeRegionRange(region)})`);
+  else {
+    const mood = range(criteria.moodMin ?? null, criteria.moodMax ?? null, 'Stimmung ');
+    if (mood) parts.push(mood);
+    const energy = range(criteria.energyMin, criteria.energyMax, 'Energie ');
+    if (energy) parts.push(energy);
+  }
   // Playlists von vor dem Mitsingen-Filter haben die Angabe gar nicht.
   const singAlong = range(criteria.singAlongMin ?? null, criteria.singAlongMax ?? null, 'Mitsingen ');
   if (singAlong) parts.push(singAlong);
@@ -88,10 +99,15 @@ export function describeCriteria(criteria: GeneratorCriteria, categories: Map<nu
   return parts;
 }
 
-/** Namensvorschlag aus den gewünschten Kategorien, z. B. „melancholisch & nachdenklich“. */
+/**
+ * Namensvorschlag aus den gewünschten Kategorien, z. B. „melancholisch & nachdenklich“, sonst aus
+ * dem gewählten Bereich des Stimmungsfelds („fröhlich“).
+ */
 export function suggestPlaylistName(criteria: GeneratorCriteria, categories: Map<number, Category>, today = new Date()): string {
   const included = names(criteria.includeCategoryIds, categories);
   if (included.length > 0 && included.length <= 3) return included.join(' & ');
+  const region = included.length === 0 ? regionOfCriteria(criteria) : null;
+  if (region) return region.name;
   const date = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(today);
   return `Playlist vom ${date}`;
 }

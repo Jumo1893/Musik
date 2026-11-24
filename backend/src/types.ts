@@ -20,6 +20,8 @@ export interface Song {
   language: string | null;
   /** 1 (ruhig) bis 5 (sehr energiegeladen) */
   energy: number | null;
+  /** 1 (düster) bis 5 (euphorisch); mit der Energie zusammen das Stimmungsfeld */
+  mood: number | null;
   /** 1 (lieber zuhören) bis 5 (lauthals mitsingen) */
   singAlong: number | null;
   /** 1 bis 5 Sterne */
@@ -264,6 +266,7 @@ export interface Stats {
     withoutDuration: number;
     withoutRating: number;
     withoutEnergy: number;
+    withoutMood: number;
     withoutSingAlong: number;
     withoutLanguage: number;
     withoutLinks: number;
@@ -276,6 +279,7 @@ export interface Stats {
     totalDurationSeconds: number;
     averageRating: number | null;
     averageEnergy: number | null;
+    averageMood: number | null;
     averageSingAlong: number | null;
     averageBpm: number | null;
   }>;
@@ -287,6 +291,8 @@ export interface Stats {
   byDecade: Array<{ decade: number; songCount: number }>;
   byRating: Array<{ rating: number | null; songCount: number }>;
   byEnergy: Array<{ energy: number | null; songCount: number }>;
+  /** Stimmungsfeld: Songs je Kästchen aus Stimmung und Energie; nur Songs mit beiden Angaben, leere Kästchen fehlen */
+  byMoodAndEnergy: Array<{ mood: number; energy: number; songCount: number }>;
   bySingAlong: Array<{ singAlong: number | null; songCount: number }>;
   /** Songs je Sprache; language null: ohne Angabe */
   byLanguage: Array<{ language: string | null; songCount: number }>;

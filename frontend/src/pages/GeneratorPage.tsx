@@ -11,6 +11,7 @@ import {
   ENERGY_LABELS,
   ErrorNote,
   LoadingNote,
+  MOOD_LABELS,
   PageHeader,
   RATING_LABELS,
   ScaleInput,
@@ -20,6 +21,7 @@ import { EMPTY_CRITERIA, ORDER_OPTIONS, randomSeed, suggestPlaylistName } from '
 import { formatDuration, formatSongCount, formatTotalDuration } from '../lib/format.ts';
 import { libraryGenreGroups } from '../lib/genres.ts';
 import { libraryLanguages, sameLanguage } from '../lib/languages.ts';
+import { describeRegionRange, MOOD_REGIONS, regionCriteria, regionOfCriteria } from '../lib/moodField.ts';
 import { totalDuration } from '../lib/songs.ts';
 import { useById, useCategories, useCreatePlaylist, useGenreIndex, usePlaylists, useSongs } from '../queries.ts';
 import type { Category, GeneratorCriteria, PlaylistOrder, Song } from '../types.ts';
@@ -28,8 +30,16 @@ const DURATION_PRESETS = [30, 45, 60, 90, 120];
 
 /** Filter für die Skalen von 1 bis 5, jeweils mit Mindest- und Höchstwert. */
 const SCALE_FILTERS = [
-  { legend: 'Energie', labels: ENERGY_LABELS, minKey: 'energyMin', maxKey: 'energyMax', missing: 'energy' },
-  { legend: 'Mitsingen', labels: SING_ALONG_LABELS, minKey: 'singAlongMin', maxKey: 'singAlongMax', missing: 'singAlong' },
+  { legend: 'Stimmung', labels: MOOD_LABELS, minKey: 'moodMin', maxKey: 'moodMax', missing: 'mood', what: 'Stimmungs-Angabe' },
+  { legend: 'Energie', labels: ENERGY_LABELS, minKey: 'energyMin', maxKey: 'energyMax', missing: 'energy', what: 'Energie-Angabe' },
+  {
+    legend: 'Mitsingen',
+    labels: SING_ALONG_LABELS,
+    minKey: 'singAlongMin',
+    maxKey: 'singAlongMax',
+    missing: 'singAlong',
+    what: 'Mitsingen-Angabe',
+  },
 ] as const;
 
 /** Gibt einen Wert erst weiter, wenn er sich kurz nicht geändert hat (z. B. während des Tippens). */
@@ -212,6 +222,7 @@ function Generator({ initial, songs, categories }: GeneratorProps) {
   const proposed = (proposal.data?.songIds ?? []).map((id) => songsById.get(id)).filter((song) => song !== undefined);
   const suggestedName = suggestPlaylistName(criteria, categoriesById);
   const showEnergy = criteria.order.startsWith('energy');
+  const activeRegion = regionOfCriteria(criteria);
   const pendingChange = request.seed !== seed || proposal.isPlaceholderData;
 
   // Wie viele Songs ein Filter mangels Angabe gar nicht erst berücksichtigen kann.
@@ -219,6 +230,7 @@ function Generator({ initial, songs, categories }: GeneratorProps) {
     rating: criteria.minRating === null ? 0 : songs.filter((song) => song.rating === null).length,
     energy:
       criteria.energyMin === null && criteria.energyMax === null ? 0 : songs.filter((song) => song.energy === null).length,
+    mood: criteria.moodMin === null && criteria.moodMax === null ? 0 : songs.filter((song) => song.mood === null).length,
     singAlong:
       criteria.singAlongMin === null && criteria.singAlongMax === null
         ? 0
@@ -382,6 +394,37 @@ function Generator({ initial, songs, categories }: GeneratorProps) {
           {SCALE_FILTERS.map((filter) => (
             <fieldset key={filter.legend} className="form-section">
               <legend>{filter.legend}</legend>
+              {filter.minKey === 'moodMin' && (
+                <>
+                  <div className="region-picker" role="group" aria-label="Bereich des Stimmungsfelds">
+                    {MOOD_REGIONS.map((region) => {
+                      const pressed = activeRegion === region;
+                      return (
+                        <button
+                          key={region.name}
+                          type="button"
+                          className="button button-small region-button"
+                          aria-pressed={pressed}
+                          title={describeRegionRange(region)}
+                          onClick={() =>
+                            update(
+                              pressed
+                                ? { moodMin: null, moodMax: null, energyMin: null, energyMax: null }
+                                : regionCriteria(region),
+                            )
+                          }
+                        >
+                          {region.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="field-hint">
+                    Nach rechts heiterer, nach oben mehr Energie. Ein Bereich setzt Stimmung und Energie; beides lässt
+                    sich danach weiten.
+                  </p>
+                </>
+              )}
               <div className="form-row">
                 {([filter.minKey, filter.maxKey] as const).map((key) => (
                   <label key={key} className="field">
@@ -401,7 +444,7 @@ function Generator({ initial, songs, categories }: GeneratorProps) {
                   </label>
                 ))}
               </div>
-              {missingNote(missing[filter.missing], `${filter.legend}-Angabe`)}
+              {missingNote(missing[filter.missing], filter.what)}
             </fieldset>
           ))}
 
