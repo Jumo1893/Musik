@@ -1,6 +1,6 @@
 # Ideen als User Stories
 
-Stand 24.11.2026 · Grundlage: Branch `feature/stimmungsfeld` (Datenbank bis Migration 013 „Stimmung“, baut auf `feature/vergleichen` auf) · Umgesetzt und deshalb entfernt: A1–A7, A9, A13, A15 und A16 (je ein Commit, inzwischen in `main`) sowie E3 (Branch `feature/vergleichen`) und E6 (Branch `feature/stimmungsfeld`). Dabei neu entstanden: A18–A21, B6 und C9, siehe auch [Prüfungen vom 21.11.2026](#prüfungen-vom-21112026), aus E3 die Fünferrunde E12, siehe [Prüfungen vom 24.11.2026](#prüfungen-vom-24112026); was E6 aufgeworfen hat, steht dort und bei E7, B1, B3 und E10. Neu am 23.11.2026: Block E „Bewerten und Einordnen“ aus dem [Befund vom 23.11.2026](#befund-vom-23112026).
+Stand 24.11.2026 · Grundlage: Branch `feature/merkmale` (Datenbank bis Migration 014 „Merkmale“, baut auf `feature/stimmungsfeld` und `feature/vergleichen` auf) · Umgesetzt und deshalb entfernt: A1–A7, A9, A13, A15 und A16 (je ein Commit, inzwischen in `main`) sowie E3 (Branch `feature/vergleichen`), E6 (Branch `feature/stimmungsfeld`) und E8 (Branch `feature/merkmale`). Dabei neu entstanden: A18–A21, B6 und C9, siehe auch [Prüfungen vom 21.11.2026](#prüfungen-vom-21112026), aus E3 die Fünferrunde E12, siehe [Prüfungen vom 24.11.2026](#prüfungen-vom-24112026); was E6 aufgeworfen hat, steht dort und bei E7, B1, B3 und E10, was E8 aufgeworfen hat, dort und bei B4, B6, D2, D3, E9 und E11. Neu am 23.11.2026: Block E „Bewerten und Einordnen“ aus dem [Befund vom 23.11.2026](#befund-vom-23112026).
 
 Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinzufügen**. Jede Story hat eine Priorität (hoch / mittel / niedrig) und eine grobe Größe:
 
@@ -42,7 +42,7 @@ Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinz
 | C9 | Harmonische Übergänge nach Tonart | niedrig | M |
 | | **Kategorien, Auswertung, Betrieb** | | |
 | D1 | Sicherung aus der App und automatisch | hoch | M |
-| D2 | Kategorien gruppieren und sortieren | mittel | M |
+| D2 | Kategorien innerhalb einer Art sortieren | niedrig | S |
 | D3 | Kategorien zusammenführen | niedrig | S |
 | D4 | Auswertung anklickbar | mittel | S |
 | D5 | Nur neue „Mag ich“-Videos zeigen | niedrig | S |
@@ -53,7 +53,6 @@ Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinz
 | E4 | Pause für abgenutzte Songs | mittel | S |
 | E5 | Nachbewerten: Bewertungen aktuell halten | mittel | M |
 | E7 | Stimmung vorschätzen, Stimmungs-Kategorien ablösen | hoch | M |
-| E8 | Merkmale: höchstens drei, mit klarer Bedeutung | mittel | M |
 | E9 | Anlässe als Regel oder handverlesene Liste | mittel | M |
 | E10 | Ähnliche Songs im Dialog als Vorlage | mittel | S–M |
 | E11 | Kategorien prüfen und Auffälligkeiten zeigen | mittel | M |
@@ -61,10 +60,10 @@ Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinz
 
 ## Empfohlene Reihenfolge
 
-1. **Vor dem nächsten Update der echten App:** D1 (Sicherung). Live läuft Migration 009; mit `main` kommen 010 und 011 dazu, mit E3 die 012 und mit E6 die 013 (alle auf einer Kopie der Bibliothek getestet).
+1. **Vor dem nächsten Update der echten App:** D1 (Sicherung). Live läuft Migration 009; mit `main` kommen 010 und 011 dazu, mit E3 die 012, mit E6 die 013 und mit E8 die 014 (alle auf einer Kopie der Bibliothek getestet).
 2. **Schnelle Gewinne:** B2, C1, B6 und A21, dazu E1 und E2. Klein, sofort spürbar; A21 füllt die neuen Angaben aus A15 für alle vorhandenen Songs, E1 hält Songs mit vielen Kategorien aus fast jeder Playlist heraus, E2 macht die Sterne eindeutiger.
 3. **Bibliothek vollständig machen:** B1 (Mitsingen und Sprache fehlen allen bisherigen Songs). Dieselben Karten nutzen später E5 und E7.
-4. **Einordnen neu aufstellen:** Als Nächstes E7: Das Stimmungsfeld (E6) ist da, aber noch kein Song hat eine Stimmung, und die Stimmungs-Kategorien sollen abgelöst werden. Danach E8 (mit D3) und E9 (nach C1); E10 und E11 runden ab.
+4. **Einordnen neu aufstellen:** Als Nächstes E7: Das Stimmungsfeld (E6) ist da, aber noch kein Song hat eine Stimmung, und die Stimmungs-Kategorien sollen abgelöst werden. E8 ist umgesetzt; dazu passen jetzt D3 („wütend“ und „agressiv“) und E9 (nach C1). E10 und E11 runden ab.
 5. **Bewertung über die Zeit:** E4 und E5 (E3 ist umgesetzt); E12, wenn das Vergleichen zu lange dauert.
 6. Danach nach Lust und Laune: A10 mit A17, A11, A8, B3/B4, C2 bis C5.
 7. **Entscheidung offen:** A18 (inoffizielle Schnittstelle von YouTube Music). Zu E6 entschieden am 24.11.2026: Die Skala löst die Stimmungs-Kategorien ab (mit E7).
@@ -72,9 +71,10 @@ Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinz
 ## Für alle Stories
 
 - **Online-Dienste:** Wie bei Tempo und Genres wird nur ein Treffer übernommen, bei dem Titel und Interpret passen (Regeln in `backend/src/services/songMatching.ts`, für Dubletten gespiegelt in `frontend/src/lib/songMatching.ts`), und nur in leere Felder. Selbst eingetragene Werte bleiben. Jeder neue Dienst kommt in den README-Abschnitt „Was nach außen geht“. Fällt ein Dienst aus, funktioniert alles andere weiter.
-- **Datenbank:** Neue Spalten oder Tabellen kommen als neue Migration; die nächste freie Nummer ist 014.
+- **Datenbank:** Neue Spalten oder Tabellen kommen als neue Migration; die nächste freie Nummer ist 015.
 - **Platz innerhalb einer Stufe:** Seit E3 liefert `GET /api/comparisons/ranking` für jeden Song Platz, Größe der Stufe, die Sterne samt Platz (`rankedRating`, wie der Generator rechnet) und Vorschläge für andere Sterne; in der Oberfläche hält ihn `useRankingBySong`.
 - **Stimmungsfeld:** Seit E6 hat jeder Song eine Stimmung (`mood`, 1 düster bis 5 euphorisch, darf fehlen). Die neun Bereiche („fröhlich“: Stimmung 4–5 bei Energie 3 …) stehen mit Namen und Grenzen nur in `frontend/src/lib/moodField.ts` (`MOOD_REGIONS`, `regionOf`, `regionCriteria`, `regionOfCriteria`). Das Feld im Song-Dialog ist `MoodField`, das Wärmefeld der Auswertung `HeatGrid` in `charts.tsx`; beide lassen sich wiederverwenden.
+- **Arten der Kategorien:** Seit E8 hat jede Kategorie eine Art (`kind`: `feature` Merkmal, `occasion` Anlass, `mood` Stimmung), eine Beschreibung und bis zu drei Beispielsongs (`exampleSongIds`). Gruppieren, Mitzählen und die Höchstzahl stehen in `frontend/src/lib/categoryKinds.ts`, die Anzeige nach Art in `CategoryGroups`. Einstellungen der App liegen in der Tabelle `settings` (`GET`/`PATCH /api/settings`, bisher die Höchstzahl der Merkmale).
 - **Navigation:** Mit „Vergleichen“ hat sie sieben Punkte; auf schmalen Handys weicht dafür schon das Logo. Ein achter Punkt passt dort nicht mehr, neue Seiten wie das Nachbewerten (E5) besser von vorhandenen Seiten aus öffnen.
 - **Aufträge über die ganze Bibliothek:** `LibraryJobs` mit `/api/jobs` (seit A5 und A7) übernimmt Fortschritt, Anhalten und die Fundliste; die Oberfläche hält `useLibraryJob`. Für A10, A14 und A21 wiederverwenden.
 - **Tests:** API-Tests laufen nur gegen die Test-Datenbank des getrennten Stacks (`-p musiktest`, Port 5433), nie gegen die echte Bibliothek auf Port 8090.
@@ -372,6 +372,7 @@ Priorität mittel · Größe M
 **Hinweise zur Umsetzung**
 
 - Ein Endpunkt für Sammeländerungen in einer Transaktion, etwa `PATCH /api/songs` mit `{ ids, changes }`.
+- Die Höchstzahl der Merkmale je Song (seit E8) prüft bisher nur der Song-Dialog. „Kategorie hinzufügen“ sollte bei einem Merkmal Songs auslassen, die schon die Höchstzahl tragen, und sie nennen.
 
 ### B5 · Playlists eines Songs sehen, Song zu Playlist hinzufügen
 
@@ -404,6 +405,7 @@ Priorität mittel · Größe S
 - Die anderen Schreibweisen stehen in `genre_aliases` (Migration 006); Änderungen kommen als neue Migration. Die Auswahl steckt in `chooseGenres` in `genreLookup.ts`.
 - Woher „Klassik“ bei „Folsom Prison Blues“ kommt, ist noch offen (vermutlich ein Tag wie „classic“ oder „classical“).
 - Bereits übernommene Genres ändert das nicht; dafür eignet sich B4 (mehrere Songs auf einmal bearbeiten).
+- Auch Mehrzahl und Varianten gehören dazu: Beim Umwandeln von „Filmmusik“ (E8) trug ein Song schon „Soundtracks“, das die Genre-Liste nicht als „Soundtrack“ kennt; er hat jetzt beide. „soundtracks“ gehört als andere Schreibweise zu „Soundtrack“.
 - Die aussortierten Stimmungs-Tags müssen nicht verloren gehen: E7 kann sie als weitere Quelle für den Startwert der Stimmung nutzen (seit E6 eine Skala).
 
 ---
@@ -582,24 +584,22 @@ Priorität hoch · Größe M
 - Automatisch etwa als zusätzlicher kleiner Dienst in `docker-compose.yml`, der `pg_dump` zeitgesteuert in ein eingebundenes `./backups` schreibt (der Ordner ist schon von Git ausgenommen).
 - Die JSON-Sicherung ist unabhängig vom Datenbankschema lesbar und taugt auch für einen Umzug.
 
-### D2 · Kategorien gruppieren und sortieren
+### D2 · Kategorien innerhalb einer Art sortieren
 
-Priorität mittel · Größe M
+Priorität niedrig · Größe S
 
-> Als Nutzer möchte ich meine Kategorien in Gruppen wie „Stimmung“ und „Anlass“ ordnen und ihre Reihenfolge bestimmen, damit ich bei über 20 Kategorien im Song-Dialog schneller die richtige finde.
+> Als Nutzer möchte ich die Reihenfolge der Kategorien innerhalb einer Art bestimmen, damit ich bei über 20 Kategorien im Song-Dialog schneller die richtige finde.
+
+**Heute:** Seit E8 stehen die Kategorien in Song-Dialog, Filter der Songliste und Generator nach Art getrennt (Merkmale, Anlässe, Stimmungen), innerhalb einer Art alphabetisch.
 
 **Akzeptanzkriterien**
 
-1. Eine Kategorie kann zu einer Gruppe gehören (frei benennbar, Vorschläge „Stimmung“ und „Anlass“).
-2. Für die Start-Kategorien gibt es einen Vorschlag, den der Nutzer einmal bestätigt: Stimmungen wie melancholisch, verträumt, episch → „Stimmung“; Sport, Roadtrip, Sommer, Party, Fokus, Aufwachen, Einschlafen → „Anlass“.
-3. Die Reihenfolge innerhalb einer Gruppe lässt sich per Ziehen festlegen oder automatisch nach Häufigkeit.
-4. Song-Dialog, Filter der Songliste und Generator zeigen die Chips gruppiert mit kleiner Überschrift.
-5. Ohne Gruppen sieht alles aus wie heute.
+1. Auf der Seite Kategorien lässt sich die Reihenfolge innerhalb einer Art per Ziehen festlegen, wahlweise automatisch nach Häufigkeit.
+2. Song-Dialog, Filter und Generator übernehmen sie.
 
 **Hinweise zur Umsetzung**
 
-- Migration: `categories.group_name` und `categories.position`.
-- E8 geht weiter: Dort werden die Gruppen zu Arten (Merkmal, Anlass) mit eigenen Regeln, und die Stimmungen wandern mit E7 in die Skala aus E6. Für sich allein lohnt D2 nur, wenn Block E nicht kommt.
+- Migration: `categories.position`. Die Gruppen selbst sind die Arten aus E8 (`categories.kind`, `groupByKind` in `frontend/src/lib/categoryKinds.ts`); eigene Gruppennamen braucht es nicht mehr.
 
 ### D3 · Kategorien zusammenführen
 
@@ -616,6 +616,7 @@ Priorität niedrig · Größe S
 **Hinweise zur Umsetzung**
 
 - Kandidaten laut Befund vom 23.11.2026: „wütend“ und „agressiv“; „Roadtrip“ und „Ski“ teilen sich 14 von 15 Songs (ob sie getrennte Listen bleiben, siehe E9).
+- Aufbau wie „In Genre umwandeln“ aus E8 (`POST /api/categories/:id/genre`: in einer Transaktion umhängen, dann löschen); dazu kommen die gespeicherten Kriterien aus Kriterium 2 und die Beispielsongs der gelöschten Kategorie.
 
 ### D4 · Auswertung anklickbar
 
@@ -686,7 +687,7 @@ Priorität hoch · Größe S
 
 - Formel: `hits / (wanted.size + song.categoryIds.length - hits)` (Jaccard). Wirkt sie zu streng, ist „Trefferanteil × √(Treffer / Kategorien des Songs)“ die mildere Alternative; mit Tests in `generator.test.ts` entscheiden.
 - Der Kommentar zu den Gewichten (der Zufall ist kleiner als der Abstand zwischen „eine von zwei“ und „zwei von zwei“) gilt danach nicht mehr in jedem Fall; die Gewichte prüfen.
-- E1 hilft sofort mit den vorhandenen Daten. Mit E7 und E8 tragen Songs ohnehin weniger Kategorien.
+- E1 hilft sofort mit den vorhandenen Daten. Mit E7 und der Höchstzahl für Merkmale (seit E8) tragen Songs ohnehin weniger Kategorien.
 
 ### E2 · Sternstufen als Verhalten, mit Beispielsongs
 
@@ -774,36 +775,14 @@ Priorität hoch · Größe M · E6 ist umgesetzt; entschieden am 24.11.2026: Die
 
 - Wie B2 bewusst als Aktion in der App statt als Migration: Kategorien können umbenannt sein, und bestätigen soll der Nutzer.
 - Bis zum Löschen bleiben die alten Kategorien wirksam; der Generator kann beides zugleich.
+- Welche Kategorien Stimmungen sind, steht seit E8 an der Kategorie selbst (`kind = 'mood'`, einmal bestätigt unter „Arten prüfen“). Startwerte und das Löschen in Kriterium 4 können sich darauf stützen statt auf Namen; die Gewichte aus Kriterium 1 bleiben eine Liste nach Namen.
 - Die Bereiche samt Namen stehen seit E6 in `frontend/src/lib/moodField.ts`; die Zuordnung der Kategorien zu Startwerten gehört dazu. Das große Feld zum Ziehen kann auf `MoodField` aufbauen, die Umstellung gespeicherter Generator-Kriterien auf `regionCriteria`.
 - Solange die Kategorien bestehen, heißen sechs Bereiche wie Kategorien („fröhlich“, „melancholisch“, „entspannt“, „aufpushend“, „wütend“, „nachdenklich“). Im Generator stehen die Bereiche deshalb unter „Stimmung“, die Kategorien oben; nach dem Löschen ist die Doppelung weg.
 - Optional als weitere Quelle für den Startwert: Stimmungs-Tags von MusicBrainz wie „sad“, „happy“ oder „chill“, die B6 aus den Genres heraushält.
 
-### E8 · Merkmale: höchstens drei, mit klarer Bedeutung
-
-Priorität mittel · Größe M
-
-> Als Nutzer möchte ich je Song nur die Merkmale wählen, die ihn wirklich ausmachen, und bei jedem Merkmal sehen, was es bedeutet, damit Kategorien Songs wieder unterscheiden, statt an fast allen zu hängen.
-
-**Heute:** Ein Song trägt im Schnitt sechs Kategorien, Songs mit 5 Sternen 9,6. Weil jede Kategorie nur Ja oder Nein kennt, wählt man alles, was annähernd passt. Die selbst angelegten Kategorien („groovy“, „tanzend“, „Ski“, „agressiv“, „Filmmusik“) haben keine Beschreibung.
-
-**Akzeptanzkriterien**
-
-1. Jede Kategorie hat eine Art: **Merkmal** (was den Song ausmacht, etwa groovy, tanzbar, episch, verträumt, nostalgisch, romantisch, motivierend) oder **Anlass** (wofür man ihn hört, siehe E9). Bis E7 umgesetzt ist, gibt es zusätzlich **Stimmung**. Für die vorhandenen Kategorien schlägt die App die Art vor; man bestätigt einmal.
-2. Song-Dialog, Filter der Songliste und Generator zeigen die Kategorien nach Art getrennt, mit kleiner Überschrift.
-3. Je Song höchstens drei Merkmale. Der Dialog zählt mit („2 von 3“); beim vierten fragt er „Welche drei treffen am meisten zu?“ und nimmt ihn erst, wenn ein anderes abgewählt ist. Die Zahl lässt sich auf der Kategorien-Seite ändern. Songs, die schon mehr tragen, behalten sie und erscheinen in E11.
-4. Jedes Merkmal hat eine Beschreibung in einem Satz und bis zu drei Beispielsongs, die man auf der Kategorien-Seite wählt. Zeigt man im Dialog auf ein Merkmal, erscheinen beide.
-5. Die Kategorien-Seite nennt je Kategorie, wie viele Songs sie trägt („58 von 92 Songs, 63 %“), und weist ab 40 % darauf hin, dass sie kaum unterscheidet.
-6. „In Genre umwandeln“ trägt allen Songs einer Kategorie ein Genre ein und löscht die Kategorie danach, etwa „Filmmusik“ → Genre „Soundtrack“.
-
-**Hinweise zur Umsetzung**
-
-- Migration: `categories.kind` und eine Tabelle für Beispielsongs; Beschreibungen gibt es schon (`categories.description`).
-- Geht über D2 hinaus: Die Gruppen aus D2 sind hier die Arten; die Reihenfolge innerhalb einer Art aus D2 bleibt sinnvoll.
-- „Mitsingen“ ist weder Merkmal noch Anlass, sondern gehört in die Skala (B2). „wütend“ und „agressiv“ zusammenführen (D3).
-
 ### E9 · Anlässe als Regel oder handverlesene Liste
 
-Priorität mittel · Größe M (setzt E8 voraus, Regeln mit Tempo auch C1)
+Priorität mittel · Größe M (E8 ist umgesetzt; Regeln mit Tempo brauchen C1)
 
 > Als Nutzer möchte ich für einen Anlass wie „Sport“ einmal festlegen, welche Songs dazu passen, statt ihn bei jedem Song anzukreuzen, damit auch neue Songs von selbst in die richtigen Playlists kommen.
 
@@ -823,6 +802,7 @@ Priorität mittel · Größe M (setzt E8 voraus, Regeln mit Tempo auch C1)
 - Die Regel ist ein Ausschnitt von `GeneratorCriteria`, geprüft mit `buildFilter`. Dieselbe Technik braucht C8: Ein Anlass als Regel ist eine intelligente Kategorie.
 - Migration: Regel als `jsonb` an der Kategorie, Tabelle für die Ausnahmen.
 - Ob „Ski“ und „Roadtrip“ Listen bleiben oder zusammengehören (D3), entscheidet der Nutzer.
+- Anlässe sind seit E8 die Kategorien mit `kind = 'occasion'`. Auch „Mitsingen“ ist als Anlass vorgeschlagen; als Regel „Mitsingen ab 4“ erledigte es zugleich B2.
 
 ### E10 · Ähnliche Songs im Dialog als Vorlage
 
@@ -860,7 +840,7 @@ Priorität mittel · Größe M
    - Paare, die fast immer zusammen vorkommen („Roadtrip“ und „Ski“: 14 von 15), mit „Zusammenführen“ (D3),
    - Gegensätze an einem Song („fröhlich“ und „melancholisch“, „entspannt“ und „aufpushend“),
    - Kategorie und Energie passen nicht zusammen („Party“ mit Energie unter 4, „aufpushend“ unter 3, „entspannt“ über 3),
-   - Songs mit mehr Merkmalen als erlaubt (E8) und, bis B2 umgesetzt ist, Kategorie und Skala „Mitsingen“, die sich widersprechen.
+   - Songs mit mehr Merkmalen als erlaubt (seit E8; in der Kopie vom 24.11.2026 18 Songs, 13 mit vier und 5 mit fünf) und, bis B2 umgesetzt ist, Kategorie und Skala „Mitsingen“, die sich widersprechen.
 4. Erledigte Auffälligkeiten verschwinden; einzelne lassen sich als „passt so“ markieren.
 
 **Hinweise zur Umsetzung**
@@ -908,8 +888,8 @@ Auswertung der echten Bibliothek (92 Songs, nur lesend) als Grundlage für Block
 |---|---|---|
 | Verteilung der Sterne | 2 Sterne: 7 Songs, 3: 27, 4: 50 (54 %), 5: 8; 1 Stern nie | E2, E3 (umgesetzt) |
 | Maßstab über die Zeit | 13.11. (18 Songs): im Schnitt 3,1 Sterne und 2,2 Kategorien; 21.11. (73 Songs): 3,8 Sterne und 6,9 Kategorien | E2, E5 |
-| Kategorien je Song | im Schnitt 6,0; bei 2 Sternen 2,7, bei 5 Sternen 9,6; „I Will Survive“ trägt 15, darunter Party, Sport, Fokus, entspannt und gemütlich | E1, E8 |
-| Verbreitung (Songs vom 21.11.) | „Mitsingen“ 75 %, „fröhlich“ 67 %, „groovy“ 62 %, „verträumt“ 58 % | E6 (umgesetzt), E8 |
+| Kategorien je Song | im Schnitt 6,0; bei 2 Sternen 2,7, bei 5 Sternen 9,6; „I Will Survive“ trägt 15, darunter Party, Sport, Fokus, entspannt und gemütlich | E1, E8 (umgesetzt) |
+| Verbreitung (Songs vom 21.11.) | „Mitsingen“ 75 %, „fröhlich“ 67 %, „groovy“ 62 %, „verträumt“ 58 % | E6 und E8 (umgesetzt) |
 | Energie je Kategorie | Die meisten großen Kategorien reichen von Energie 2 bis 5; Energie 1 kommt nicht vor | E6 (umgesetzt) |
 | Widersprüche | 7 Songs „fröhlich“ und „melancholisch“, 2 „entspannt“ und „aufpushend“, 5 „Party“-Songs mit Energie 3 | E6 (umgesetzt), E11 |
 | Doppelungen | „Roadtrip“ und „Ski“ teilen sich 14 von 15 Songs; „wütend“ und „agressiv“; Kategorie und Skala „Mitsingen“ widersprechen sich bei 16 Songs | B2, D3, E9 |
@@ -919,7 +899,7 @@ Auswertung der echten Bibliothek (92 Songs, nur lesend) als Grundlage für Block
 
 ## Prüfungen vom 24.11.2026
 
-Beim Umsetzen von E3 und E6:
+Beim Umsetzen von E3, E6 und E8:
 
 | Punkt | Ergebnis | Folge |
 |---|---|---|
@@ -930,6 +910,11 @@ Beim Umsetzen von E3 und E6:
 | Migration 013 | Zusammen mit 010 bis 012 auf einer Kopie der echten Bibliothek eingespielt: sauber. Danach hat noch kein Song eine Stimmung | Das Feld bleibt leer und ein Stimmungsfilter findet nichts, bis E7 Startwerte bringt oder Songs von Hand eingeordnet sind |
 | Gleiche Namen | Sechs Bereiche des Feldes heißen wie vorhandene Kategorien (fröhlich, melancholisch, entspannt, aufpushend, wütend, nachdenklich) | Im Generator stehen die Bereiche unter „Stimmung“; die Doppelung verschwindet mit E7 |
 | Länge des Song-Dialogs | Das Feld macht den Dialog gut 200 px höher, auch in der Schnellerfassung | Beobachten; wird es lästig, das Feld in der Schnellerfassung einklappbar machen |
+| Migration 014 | Zusammen mit 010 bis 013 auf einer Kopie der echten Bibliothek eingespielt: sauber. Vorgeschlagen: 8 Merkmale, 9 Anlässe (darunter „Mitsingen“) und 8 Stimmungen | Nach dem Update einmal „Arten prüfen“ auf der Seite Kategorien |
+| Merkmale je Song | Mit den vorgeschlagenen Arten tragen 18 Songs mehr als drei Merkmale (13 vier, 5 fünf), 20 Songs keines | Sie behalten sie; E11 soll sie zeigen |
+| Häufige Kategorien | Ab 40 % der Songs: fröhlich 63 %, Mitsingen 61 %, groovy 49 %, verträumt 46 %, aufpushend 42 % | fröhlich und aufpushend löst E7 ab, Mitsingen B2 (oder E9 als Regel); bei groovy und verträumt helfen Beschreibung und Beispielsongs |
+| Genre „Soundtracks“ | Beim Umwandeln von „Filmmusik“ trug ein Song schon „Soundtracks“ (Mehrzahl), das die Genre-Liste nicht als „Soundtrack“ kennt | In B6 aufgenommen |
+| Umwandeln und gespeicherte Kriterien | „In Genre umwandeln“ stellt gespeicherte Generator-Kriterien nicht um; eine dort gewünschte Kategorie fällt beim Laden als Vorlage weg | Bisher ist keine Playlist gespeichert; sonst wie D3 die Kriterien umstellen |
 
 ## Prüfungen vom 21.11.2026
 
