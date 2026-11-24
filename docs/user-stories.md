@@ -1,6 +1,6 @@
 # Ideen als User Stories
 
-Stand 23.11.2026 · Grundlage: Branch `feature/song-hinzufuegen-stories` (Datenbank bis Migration 011 „Sprache“) · Umgesetzt und deshalb entfernt: A1–A7, A9, A13, A15 und A16 (je ein Commit auf dem Branch). Dabei neu entstanden: A18–A21, B6 und C9, siehe auch [Prüfungen vom 21.11.2026](#prüfungen-vom-21112026). Neu am 23.11.2026: Block E „Bewerten und Einordnen“ aus dem [Befund vom 23.11.2026](#befund-vom-23112026).
+Stand 24.11.2026 · Grundlage: Branch `feature/vergleichen` (Datenbank bis Migration 012 „Vergleiche“) · Umgesetzt und deshalb entfernt: A1–A7, A9, A13, A15 und A16 (je ein Commit, inzwischen in `main`) sowie E3 (Branch `feature/vergleichen`). Dabei neu entstanden: A18–A21, B6 und C9, siehe auch [Prüfungen vom 21.11.2026](#prüfungen-vom-21112026), und aus E3 die Fünferrunde E12, siehe [Prüfungen vom 24.11.2026](#prüfungen-vom-24112026). Neu am 23.11.2026: Block E „Bewerten und Einordnen“ aus dem [Befund vom 23.11.2026](#befund-vom-23112026).
 
 Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinzufügen**. Jede Story hat eine Priorität (hoch / mittel / niedrig) und eine grobe Größe:
 
@@ -50,7 +50,6 @@ Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinz
 | | **Bewerten und Einordnen** | | |
 | E1 | Generator: Songs mit vielen Kategorien nicht bevorzugen | hoch | S |
 | E2 | Sternstufen als Verhalten, mit Beispielsongs | hoch | S |
-| E3 | Vergleichen: Welchen hörst du lieber? | mittel | M |
 | E4 | Pause für abgenutzte Songs | mittel | S |
 | E5 | Nachbewerten: Bewertungen aktuell halten | mittel | M |
 | E6 | Stimmung als Skala im Stimmungsfeld (Entscheidung offen) | hoch | M–L |
@@ -59,21 +58,24 @@ Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinz
 | E9 | Anlässe als Regel oder handverlesene Liste | mittel | M |
 | E10 | Ähnliche Songs im Dialog als Vorlage | mittel | S–M |
 | E11 | Kategorien prüfen und Auffälligkeiten zeigen | mittel | M |
+| E12 | Fünferrunde: fünf Songs einer Stufe auf einmal ordnen | niedrig | S–M |
 
 ## Empfohlene Reihenfolge
 
-1. **Vor dem nächsten Update der echten App:** D1 (Sicherung). Live läuft Migration 009; mit diesem Branch kommen 010 und 011 dazu (auf einer Kopie der Bibliothek getestet).
+1. **Vor dem nächsten Update der echten App:** D1 (Sicherung). Live läuft Migration 009; mit `main` kommen 010 und 011 dazu, mit E3 die 012 (alle drei auf einer Kopie der Bibliothek getestet).
 2. **Schnelle Gewinne:** B2, C1, B6 und A21, dazu E1 und E2. Klein, sofort spürbar; A21 füllt die neuen Angaben aus A15 für alle vorhandenen Songs, E1 hält Songs mit vielen Kategorien aus fast jeder Playlist heraus, E2 macht die Sterne eindeutiger.
 3. **Bibliothek vollständig machen:** B1 (Mitsingen und Sprache fehlen allen bisherigen Songs). Dieselben Karten nutzen später E5 und E7.
 4. **Einordnen neu aufstellen:** Nach der Entscheidung zu E6 erst E6 und E7, dann E8 (mit D3) und E9 (nach C1); E10 und E11 runden ab.
-5. **Bewertung über die Zeit:** E3, E4 und E5.
+5. **Bewertung über die Zeit:** E4 und E5 (E3 ist umgesetzt); E12, wenn das Vergleichen zu lange dauert.
 6. Danach nach Lust und Laune: A10 mit A17, A11, A8, B3/B4, C2 bis C5.
 7. **Entscheidungen offen:** A18 (inoffizielle Schnittstelle von YouTube Music) und E6 (Stimmungsfeld statt Stimmungs-Kategorien).
 
 ## Für alle Stories
 
 - **Online-Dienste:** Wie bei Tempo und Genres wird nur ein Treffer übernommen, bei dem Titel und Interpret passen (Regeln in `backend/src/services/songMatching.ts`, für Dubletten gespiegelt in `frontend/src/lib/songMatching.ts`), und nur in leere Felder. Selbst eingetragene Werte bleiben. Jeder neue Dienst kommt in den README-Abschnitt „Was nach außen geht“. Fällt ein Dienst aus, funktioniert alles andere weiter.
-- **Datenbank:** Neue Spalten oder Tabellen kommen als neue Migration; die nächste freie Nummer ist 012.
+- **Datenbank:** Neue Spalten oder Tabellen kommen als neue Migration; die nächste freie Nummer ist 013.
+- **Platz innerhalb einer Stufe:** Seit E3 liefert `GET /api/comparisons/ranking` für jeden Song Platz, Größe der Stufe, die Sterne samt Platz (`rankedRating`, wie der Generator rechnet) und Vorschläge für andere Sterne; in der Oberfläche hält ihn `useRankingBySong`.
+- **Navigation:** Mit „Vergleichen“ hat sie sieben Punkte; auf schmalen Handys weicht dafür schon das Logo. Ein achter Punkt passt dort nicht mehr, neue Seiten wie das Nachbewerten (E5) besser von vorhandenen Seiten aus öffnen.
 - **Aufträge über die ganze Bibliothek:** `LibraryJobs` mit `/api/jobs` (seit A5 und A7) übernimmt Fortschritt, Anhalten und die Fundliste; die Oberfläche hält `useLibraryJob`. Für A10, A14 und A21 wiederverwenden.
 - **Tests:** API-Tests laufen nur gegen die Test-Datenbank des getrennten Stacks (`-p musiktest`, Port 5433), nie gegen die echte Bibliothek auf Port 8090.
 
@@ -311,7 +313,7 @@ Priorität hoch · Größe M
 
 **Hinweise zur Umsetzung**
 
-- Ein `PATCH /api/songs/:id`, das nur die geänderten Felder schreibt, ist hier sicherer als das vollständige `PUT`: Es überschreibt nichts, wenn im Hintergrund gerade Tempo oder Genres nachgetragen werden.
+- Ein `PATCH /api/songs/:id`, das nur die geänderten Felder schreibt, ist hier sicherer als das vollständige `PUT`: Es überschreibt nichts, wenn im Hintergrund gerade Tempo oder Genres nachgetragen werden. Seit E3 gibt es ihn, bisher nur für die Bewertung (`songPatchSchema`); B1 erweitert ihn um Energie, Mitsingen, Sprache und Kategorien.
 - Mit E6 kommt die Stimmung als weitere Skala dazu. E5 (Nachbewerten) und E7 (Stimmung bestätigen) nutzen dieselben Karten.
 
 ### B2 · Kategorie „Mitsingen“ in die neue Skala überführen
@@ -660,7 +662,7 @@ Priorität niedrig · Größe S
 
 Grundlage ist der [Befund vom 23.11.2026](#befund-vom-23112026): Mehr als die Hälfte der Songs hat 4 Sterne, ein Song trägt im Schnitt sechs Kategorien, die häufigsten hängen an zwei Dritteln der neuen Songs, und Lieblingssongs tragen die meisten. Dadurch unterscheiden sich Songs kaum, und Songs mit vielen Kategorien landen in fast jeder Playlist. Die Stories folgen drei Gedanken:
 
-- **Vergleichen statt absolut urteilen:** Beispielsongs an den Skalen, ähnliche Songs im Dialog, ein eigener Modus zum Vergleichen.
+- **Vergleichen statt absolut urteilen:** Beispielsongs an den Skalen, ähnliche Songs im Dialog, ein eigener Modus zum Vergleichen (seit E3 auf der Seite „Vergleichen“, Ausbau in E12).
 - **Skalen für Abstufungen, Kategorien nur für Klares:** Die Stimmung wird eine Skala wie die Energie; übrig bleiben wenige Merkmale und die Anlässe.
 - **Bewertungen altern:** Abgenutzte Songs pausieren, Bewertungen werden nach einer Weile noch einmal bestätigt.
 
@@ -705,30 +707,8 @@ Priorität hoch · Größe S
 
 - `RATING_LABELS` in `ui.tsx`. `ScaleInput` zeigt die Bezeichnung schon neben den Sternen und als `title` an jeder Stufe; für die Beispielsongs braucht es eine optionale Ergänzung je Stufe.
 - Dasselbe lohnt sich später für Energie und Mitsingen (Beispielsongs je Stufe).
-- Mit der neuen Bedeutung rutschen manche 4 zu 3 oder 5. Dabei helfen E3 und E5.
-
-### E3 · Vergleichen: Welchen hörst du lieber?
-
-Priorität mittel · Größe M
-
-> Als Nutzer möchte ich zwei meiner Songs nebeneinander sehen und nur sagen, welchen ich lieber höre, damit sich meine vielen 4-Sterne-Songs ohne Grübeln in eine Reihenfolge bringen lassen.
-
-**Akzeptanzkriterien**
-
-1. Eine Seite „Vergleichen“ zeigt zwei Songs mit gleich vielen Sternen nebeneinander: Cover, Titel, Interpret und Reinhören (wie in A9).
-2. Antworten per Klick oder Taste: **←** links lieber, **→** rechts lieber, **↓** gleich, **Leertaste** überspringen („kenne ich zu wenig“), **Esc** beendet. Danach kommt sofort das nächste Paar.
-3. Die App wählt Paare, die am meisten bringen: Songs mit wenigen Vergleichen und ähnlichem Stand; dasselbe Paar kommt nicht zweimal kurz hintereinander. Ab und zu treten die stärksten Songs einer Stufe gegen die schwächsten der nächsthöheren an.
-4. Aus den Antworten entsteht eine Reihenfolge innerhalb jeder Stufe. Der Song-Dialog zeigt sie als „Platz 7 von 50 mit 4 Sternen (12 Vergleiche)“; die Songliste sortiert bei „Bewertung“ innerhalb gleicher Sterne danach.
-5. Der Generator rechnet innerhalb einer Stufe mit dem Platz: Der stärkste Song mit 4 Sternen zählt fast wie 4,5, der schwächste wie 3,5.
-6. Gewinnt ein Song nach mindestens fünf Vergleichen die meisten gegen die nächsthöhere Stufe (oder verliert die meisten gegen die nächstniedrigere), schlägt die App vor, die Sterne zu ändern. Ändern muss man selbst.
-7. Songs ohne Sterne kommen zuerst dran und treten gegen Songs verschiedener Stufen an; nach etwa fünf Vergleichen schlägt die App eine Stufe vor. Beim Anlegen darf die Bewertung deshalb leer bleiben („Kannst du später beim Vergleichen festlegen“).
-8. Jüngere Vergleiche zählen mehr als alte (etwa halbes Gewicht nach einem halben Jahr), damit die Reihenfolge dem heutigen Geschmack folgt.
-
-**Hinweise zur Umsetzung**
-
-- Migration: Tabelle für Vergleiche (zwei Songs, Ergebnis, Zeitpunkt; `ON DELETE CASCADE`). Die Reihenfolge daraus jeweils neu berechnen, etwa nach Bradley-Terry oder Elo mit Zeitgewicht; bei einigen tausend Vergleichen geht das schnell genug.
-- Grobe Rechnung: Für 50 Songs mit 4 Sternen reichen rund 150 Vergleiche für eine brauchbare Reihenfolge, also gut zehn Minuten.
-- Ausbaustufe „Fünferrunde“: fünf Songs einer Stufe per Ziehen ordnen; das ersetzt zehn Einzelvergleiche.
+- Seit E3 hat jeder verglichene Song einen Platz in seiner Stufe (`useRankingBySong`). Typische Beispiele sind Songs aus der Mitte der Stufe, nicht der stärkste oder der schwächste.
+- Mit der neuen Bedeutung rutschen manche 4 zu 3 oder 5. Dabei helfen die Vorschläge aus dem Vergleichen (seit E3) und E5.
 
 ### E4 · Pause für abgenutzte Songs
 
@@ -769,7 +749,9 @@ Priorität mittel · Größe M
 **Hinweise zur Umsetzung**
 
 - Migration: `songs.rating_set_at` und `songs.rating_checked_at`; vorhandene Bewertungen bekommen das Anlegedatum. Damit werden bis zum 19.12.2026 alle bisherigen Songs fällig, deshalb die Runden zu je 20.
-- Die Karten teilen sich den Aufbau mit B1 und E7; wer zuerst kommt, baut sie. `PATCH /api/songs/:id` aus B1 passt auch hier.
+- Die Karten teilen sich den Aufbau mit B1 und E7; wer zuerst kommt, baut sie. `PATCH /api/songs/:id` (seit E3, bisher nur für die Bewertung) passt auch hier.
+- Schlägt das Vergleichen für einen Song andere Sterne vor (E3), gehört er mit in die Runde, der Vorschlag steht auf der Karte. Ohne Vorschlag genügt die Bestätigung.
+- Die Reihenfolge aus dem Vergleichen bleibt beim Bestätigen unberührt; ändern sich die Sterne, zählt der Song ab dann in der neuen Stufe.
 - Ausbaustufe: Verlauf jeder Bewertung und in der Auswertung „Wie sich dein Geschmack verändert hat“.
 
 ### E6 · Stimmung als Skala, eingeordnet im Stimmungsfeld
@@ -916,6 +898,26 @@ Priorität mittel · Größe M
 - Welche Paare Gegensätze sind und welche Kategorie zu welcher Energie passt, ist bis E6 und E7 eine feste Liste nach Namen; danach erledigt das Stimmungsfeld das meiste.
 - „Passt so“ braucht eine kleine Tabelle; die Links zu den Songs brauchen die Filter aus B3 (wie D4).
 
+### E12 · Fünferrunde: fünf Songs einer Stufe auf einmal ordnen
+
+Priorität niedrig · Größe S–M
+
+> Als Nutzer möchte ich beim Vergleichen ab und zu fünf Songs derselben Stufe auf einmal ordnen, damit die Reihenfolge mit weniger Antworten steht.
+
+**Heute:** Die Seite „Vergleichen“ (E3) zeigt immer zwei Songs. Für 50 Songs mit 4 Sternen braucht eine brauchbare Reihenfolge rund 150 Antworten, gut zehn Minuten.
+
+**Akzeptanzkriterien**
+
+1. „Fünferrunde“ auf der Seite „Vergleichen“ zeigt fünf Songs derselben Stufe untereinander, jeweils mit Cover, Titel, Interpret und Reinhören.
+2. Ordnen per Ziehen oder per Tastatur: **↑**/**↓** wählt einen Song, mit gedrückter **Umschalttaste** verschiebt er sich, **Enter** speichert, **Esc** bricht ab.
+3. Gespeichert wird die Reihenfolge als zehn Einzelvergleiche (jeder gegen jeden), damit Plätze, Vorschläge und Generator unverändert weiterrechnen; „Rückgängig“ nimmt alle zehn zurück.
+4. Die fünf Songs wählt die App wie die Paare: wenige Vergleiche, ähnlicher Stand. Songs ohne Sterne kommen nicht in eine Fünferrunde.
+
+**Hinweise zur Umsetzung**
+
+- `choosePair` in `backend/src/services/ranking.ts` lässt sich zu einer Auswahl von fünf erweitern; die zehn Vergleiche am besten in einer Transaktion über einen eigenen Endpunkt speichern.
+- Zehn Vergleiche aus einer Fünferrunde wiegen so viel wie zehn einzelne. Wirkt das nach ein paar Runden zu stark, zählen sie halb.
+
 ---
 
 ## Weitere Ideen, nur angerissen
@@ -933,7 +935,7 @@ Auswertung der echten Bibliothek (92 Songs, nur lesend) als Grundlage für Block
 
 | Punkt | Ergebnis | Folge |
 |---|---|---|
-| Verteilung der Sterne | 2 Sterne: 7 Songs, 3: 27, 4: 50 (54 %), 5: 8; 1 Stern nie | E2, E3 |
+| Verteilung der Sterne | 2 Sterne: 7 Songs, 3: 27, 4: 50 (54 %), 5: 8; 1 Stern nie | E2, E3 (umgesetzt) |
 | Maßstab über die Zeit | 13.11. (18 Songs): im Schnitt 3,1 Sterne und 2,2 Kategorien; 21.11. (73 Songs): 3,8 Sterne und 6,9 Kategorien | E2, E5 |
 | Kategorien je Song | im Schnitt 6,0; bei 2 Sternen 2,7, bei 5 Sternen 9,6; „I Will Survive“ trägt 15, darunter Party, Sport, Fokus, entspannt und gemütlich | E1, E8 |
 | Verbreitung (Songs vom 21.11.) | „Mitsingen“ 75 %, „fröhlich“ 67 %, „groovy“ 62 %, „verträumt“ 58 % | E6, E8 |
@@ -943,6 +945,17 @@ Auswertung der echten Bibliothek (92 Songs, nur lesend) als Grundlage für Block
 | Interpreten | 15 Songs von DAT ADAM, meist mit denselben Kategorien | E10 |
 | Später geändert | 2 von 92 Songs wurden nach dem Anlegen noch einmal bearbeitet | E5 |
 | Playlists | noch keine gespeichert | – |
+
+## Prüfungen vom 24.11.2026
+
+Beim Umsetzen von E3:
+
+| Punkt | Ergebnis | Folge |
+|---|---|---|
+| Migrationen 010 bis 012 | Auf einer Kopie der echten Bibliothek (92 Songs, Stand 009) eingespielt: sauber, die Tabelle für Vergleiche startet leer | Vor dem Update der echten App trotzdem sichern (D1 bzw. README) |
+| Plätze nach wenigen Vergleichen | Nie verglichene Songs gelten als Mitte ihrer Stufe. Wer einmal verliert, steht deshalb sofort hinter ihnen („Platz 49 von 50“), wer einmal gewinnt, vorn | Gewollt, der Platz zeigt den Stand des Modells; brauchbar wird die Reihenfolge nach etwa sechs Vergleichen je Song. Nie verglichene Songs zeigen „Noch nicht verglichen“ statt eines Platzes |
+| Vorschläge für andere Sterne | Paare aus Nachbarstufen kommen nur „ab und zu“: etwa jedes fünfte Paar, und nur für Songs mit mindestens drei Vergleichen. Bis ein Song fünf davon hat, dauert es voraussichtlich einige Runden (geschätzt, mit echten Antworten noch nicht beobachtet) | Kommen Vorschläge zu langsam: den Anteil der Nachbarpaare erhöhen (`NEIGHBOR_SHARE` in `ranking.ts`) |
+| Navigation am Handy | Mit dem siebten Punkt ragte die Leiste bei 360 px Breite um 23 px über den Rand | Bis 420 px Breite weicht das Logo; ein achter Punkt passt nicht mehr |
 
 ## Prüfungen vom 21.11.2026
 
