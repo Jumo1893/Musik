@@ -14,7 +14,9 @@ import type {
   YoutubeStatus,
   YoutubeSyncJob,
   Category,
+  CategoryGenreConversion,
   CategoryInput,
+  CategoryKind,
   Comparison,
   ComparisonPair,
   ComparisonResult,
@@ -28,6 +30,7 @@ import type {
   Playlist,
   PlaylistInput,
   RankingOverview,
+  Settings,
   Song,
   SongInput,
   Stats,
@@ -178,6 +181,16 @@ export const api = {
     create: (input: CategoryInput) => request<Category>('POST', '/categories', input),
     update: (id: number, input: CategoryInput) => request<Category>('PUT', `/categories/${id}`, input),
     remove: (id: number) => request<void>('DELETE', `/categories/${id}`),
+    /** Arten mehrerer Kategorien setzen und die vorgeschlagenen Arten damit bestätigen */
+    setKinds: (kinds: Array<{ categoryId: number; kind: CategoryKind }>) =>
+      request<Category[]>('PUT', '/categories/kinds', { kinds }),
+    /** Allen Songs der Kategorie das Genre geben und die Kategorie löschen */
+    convertToGenre: (id: number, genre: string) =>
+      request<CategoryGenreConversion>('POST', `/categories/${id}/genre`, { genre }),
+  },
+  settings: {
+    get: () => request<Settings>('GET', '/settings'),
+    update: (patch: { maxFeaturesPerSong?: number }) => request<Settings>('PATCH', '/settings', patch),
   },
   playlists: {
     list: () => request<Playlist[]>('GET', '/playlists'),

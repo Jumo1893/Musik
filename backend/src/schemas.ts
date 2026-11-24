@@ -194,6 +194,13 @@ export const notedSongInputSchema = z.object({
   text: requiredText(2000, 'Bitte etwas eintragen: Interpret und Titel oder einen Link.'),
 });
 
+export const CATEGORY_KINDS = ['feature', 'occasion', 'mood'] as const;
+
+const categoryKind = z.enum(CATEGORY_KINDS, { error: 'Bitte als Art Merkmal, Anlass oder Stimmung angeben.' });
+
+/** Höchstens so viele Beispielsongs hat eine Kategorie. */
+export const MAX_EXAMPLE_SONGS = 3;
+
 export const categoryInputSchema = z.object({
   name: requiredText(60, 'Bitte einen Namen angeben.'),
   color: z
@@ -203,8 +210,39 @@ export const categoryInputSchema = z.object({
     .transform((value) => value.toLowerCase())
     .default('#2a78d6'),
   description: optionalText(500),
+  /** Fehlt die Art, gilt die Kategorie als Merkmal. */
+  kind: categoryKind.default('feature'),
+  /** Beispielsongs in der gewünschten Reihenfolge; sie müssen die Kategorie tragen. */
+  exampleSongIds: z
+    .array(idSchema)
+    .max(MAX_EXAMPLE_SONGS, `Bitte höchstens ${MAX_EXAMPLE_SONGS} Beispielsongs wählen.`)
+    .default([])
+    .transform(unique),
 });
 export type CategoryInput = z.infer<typeof categoryInputSchema>;
+
+/** Arten mehrerer Kategorien auf einmal festlegen (Bestätigen der vorgeschlagenen Arten). */
+export const categoryKindsSchema = z.object({
+  kinds: z
+    .array(z.object({ categoryId: idSchema, kind: categoryKind }))
+    .max(1000)
+    .default([]),
+});
+
+/** „In Genre umwandeln“: dieses Genre bekommen alle Songs der Kategorie. */
+export const categoryGenreSchema = z.object({
+  genre: requiredText(100, 'Bitte ein Genre angeben.'),
+});
+
+/** Einstellungen ändern; nicht genannte bleiben, wie sie sind. */
+export const settingsPatchSchema = z.strictObject({
+  maxFeaturesPerSong: z
+    .number({ error: 'Bitte eine Zahl von 1 bis 10 angeben.' })
+    .int('Bitte eine ganze Zahl von 1 bis 10 angeben.')
+    .min(1, 'Bitte eine Zahl von 1 bis 10 angeben.')
+    .max(10, 'Bitte eine Zahl von 1 bis 10 angeben.')
+    .optional(),
+});
 
 export const PLAYLIST_ORDERS = ['shuffle', 'best-first', 'energy-up', 'energy-down', 'energy-arc'] as const;
 

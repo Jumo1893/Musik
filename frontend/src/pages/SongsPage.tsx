@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Download, Library, Plus } from 'lucide-react';
 import { useSearchParams } from 'react-router';
+import { CategoryGroups } from '../components/CategoryGroups.tsx';
 import { SongFormDialog } from '../components/SongFormDialog.tsx';
 import { StreamingLinks } from '../components/StreamingLinks.tsx';
 import {
@@ -182,27 +183,34 @@ export function SongsPage() {
           </div>
 
           {(categories.data ?? []).length > 0 && (
-            <div className="filter-chips" role="group" aria-label="Nach Kategorien filtern">
-              {(categories.data ?? []).map((category) => (
-                <ChipToggle
-                  key={category.id}
-                  category={category}
-                  count={category.songCount}
-                  pressed={selectedIds.includes(category.id)}
-                  onToggle={() => toggleCategory(category.id)}
-                />
-              ))}
-              {uncategorizedCount > 0 && (
-                <button
-                  type="button"
-                  className="chip chip-toggle chip-plain"
-                  aria-pressed={onlyUncategorized}
-                  onClick={() => setFilter([], !onlyUncategorized)}
-                >
-                  ohne Kategorie
-                  <span className="chip-count">{uncategorizedCount}</span>
-                </button>
-              )}
+            <div className="filter-chips">
+              <CategoryGroups
+                label="Nach Kategorien filtern"
+                categories={categories.data ?? []}
+                renderChip={(category) => (
+                  <ChipToggle
+                    key={category.id}
+                    category={category}
+                    count={category.songCount}
+                    pressed={selectedIds.includes(category.id)}
+                    onToggle={() => toggleCategory(category.id)}
+                  />
+                )}
+              >
+                {uncategorizedCount > 0 && (
+                  <div className="chip-list">
+                    <button
+                      type="button"
+                      className="chip chip-toggle chip-plain"
+                      aria-pressed={onlyUncategorized}
+                      onClick={() => setFilter([], !onlyUncategorized)}
+                    >
+                      ohne Kategorie
+                      <span className="chip-count">{uncategorizedCount}</span>
+                    </button>
+                  </div>
+                )}
+              </CategoryGroups>
             </div>
           )}
 

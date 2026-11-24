@@ -158,6 +158,22 @@ describe('categoryInputSchema', () => {
     assert.equal(categoryInputSchema.safeParse({ name: 'Sommer', color: '#12345' }).success, false);
     assert.equal(categoryInputSchema.safeParse({ name: ' ' }).success, false);
   });
+
+  test('ohne Angabe ist eine Kategorie ein Merkmal ohne Beispielsongs', () => {
+    const category = categoryInputSchema.parse({ name: 'groovy' });
+    assert.equal(category.kind, 'feature');
+    assert.deepEqual(category.exampleSongIds, []);
+    assert.equal(categoryInputSchema.parse({ name: 'Ski', kind: 'occasion' }).kind, 'occasion');
+  });
+
+  test('lehnt unbekannte Arten und mehr als drei Beispielsongs ab', () => {
+    assert.deepEqual(messagesOf(() => categoryInputSchema.parse({ name: 'x', kind: 'Laune' })), [
+      'Bitte als Art Merkmal, Anlass oder Stimmung angeben.',
+    ]);
+    assert.deepEqual(messagesOf(() => categoryInputSchema.parse({ name: 'x', exampleSongIds: [1, 2, 3, 4] })), [
+      'Bitte höchstens 3 Beispielsongs wählen.',
+    ]);
+  });
 });
 
 describe('generatorCriteriaSchema', () => {

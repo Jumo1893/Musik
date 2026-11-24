@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, RefreshCw, Save, X } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, errorMessage } from '../api.ts';
+import { CategoryGroups } from '../components/CategoryGroups.tsx';
 import {
   Artwork,
   CategoryChips,
@@ -280,8 +281,10 @@ function Generator({ initial, songs, categories }: GeneratorProps) {
                 Noch keine Kategorien angelegt. <Link to="/kategorien">Kategorien anlegen</Link>
               </p>
             ) : (
-              <div className="chip-list">
-                {categories.map((category) => (
+              <CategoryGroups
+                label="Gewünschte Kategorien"
+                categories={categories}
+                renderChip={(category) => (
                   <ChipToggle
                     key={category.id}
                     category={category}
@@ -289,8 +292,8 @@ function Generator({ initial, songs, categories }: GeneratorProps) {
                     pressed={criteria.includeCategoryIds.includes(category.id)}
                     onToggle={() => toggleCategory('includeCategoryIds', category.id)}
                   />
-                ))}
-              </div>
+                )}
+              />
             )}
             {criteria.includeCategoryIds.length > 1 && (
               <div className="segmented" role="group" aria-label="Wie viele der Kategorien müssen passen?">
@@ -310,8 +313,10 @@ function Generator({ initial, songs, categories }: GeneratorProps) {
           {categories.length > 0 && (
             <fieldset className="form-section">
               <legend>Nicht dabei haben</legend>
-              <div className="chip-list">
-                {categories.map((category) => (
+              <CategoryGroups
+                label="Kategorien, die nicht dabei sein sollen"
+                categories={categories}
+                renderChip={(category) => (
                   <ChipToggle
                     key={category.id}
                     category={category}
@@ -319,8 +324,8 @@ function Generator({ initial, songs, categories }: GeneratorProps) {
                     pressed={criteria.excludeCategoryIds.includes(category.id)}
                     onToggle={() => toggleCategory('excludeCategoryIds', category.id)}
                   />
-                ))}
-              </div>
+                )}
+              />
             </fieldset>
           )}
 

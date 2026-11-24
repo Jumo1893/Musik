@@ -102,12 +102,39 @@ export interface NotedSong {
   createdAt: Date;
 }
 
+/**
+ * Art einer Kategorie: Merkmal (feature, was einen Song ausmacht), Anlass (occasion, wofür man ihn
+ * hört) oder Stimmung (mood) – Letztere nur, bis die Skala „Stimmung“ sie abgelöst hat.
+ */
+export type CategoryKind = 'feature' | 'occasion' | 'mood';
+
 export interface Category {
   id: number;
   name: string;
   color: string;
   description: string | null;
+  kind: CategoryKind;
+  /** Bis zu drei Beispielsongs in der gewählten Reihenfolge; nur Songs, die die Kategorie (noch) tragen */
+  exampleSongIds: number[];
   songCount: number;
+}
+
+/** Einstellungen der App */
+export interface Settings {
+  /** So viele Merkmale soll ein Song höchstens tragen; der Song-Dialog fragt beim nächsten nach. */
+  maxFeaturesPerSong: number;
+  /** Die vorgeschlagenen Arten der Kategorien wurden einmal bestätigt. */
+  categoryKindsConfirmed: boolean;
+}
+
+/** Ergebnis von „In Genre umwandeln“ */
+export interface CategoryGenreConversion {
+  /** Das Genre in der Schreibweise der Genre-Liste */
+  genre: string;
+  /** So viele Songs trugen die Kategorie … */
+  songCount: number;
+  /** … und so viele davon haben das Genre dabei neu bekommen (die übrigen hatten es schon). */
+  songsWithNewGenre: number;
 }
 
 export interface Playlist {

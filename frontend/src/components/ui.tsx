@@ -102,13 +102,15 @@ interface ChipToggleProps {
   /** Aussehen für „ausschließen“ statt „auswählen“ */
   tone?: 'include' | 'exclude';
   count?: number;
+  /** Wartet darauf, gewählt zu werden (etwa ein Merkmal über der Höchstzahl) */
+  pending?: boolean;
 }
 
-export function ChipToggle({ category, pressed, onToggle, tone = 'include', count }: ChipToggleProps) {
+export function ChipToggle({ category, pressed, onToggle, tone = 'include', count, pending = false }: ChipToggleProps) {
   return (
     <button
       type="button"
-      className={`chip chip-toggle ${tone === 'exclude' ? 'chip-exclude' : ''}`}
+      className={`chip chip-toggle ${tone === 'exclude' ? 'chip-exclude' : ''} ${pending ? 'chip-pending' : ''}`}
       {...colorProps(category.color)}
       aria-pressed={pressed}
       onClick={onToggle}

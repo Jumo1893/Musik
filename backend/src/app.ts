@@ -8,6 +8,7 @@ import { jobsRouter } from './routes/jobs.ts';
 import { lookupRouter } from './routes/lookup.ts';
 import { merklisteRouter } from './routes/merkliste.ts';
 import { playlistsRouter } from './routes/playlists.ts';
+import { settingsRouter } from './routes/settings.ts';
 import { songsRouter } from './routes/songs.ts';
 import { statsRouter } from './routes/stats.ts';
 import { youtubeRouter } from './routes/youtube.ts';
@@ -70,6 +71,7 @@ export function createApp(pool: Pool, options: AppOptions): Express {
 
   app.use('/api/songs', songsRouter(pool));
   app.use('/api/categories', categoriesRouter(pool));
+  app.use('/api/settings', settingsRouter(pool));
   app.use('/api/merkliste', merklisteRouter(pool));
   app.use('/api/comparisons', comparisonsRouter(pool));
   app.use('/api/genres', genresRouter(pool));

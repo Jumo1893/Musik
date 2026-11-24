@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'vitest';
-import type { Category, GeneratorCriteria, GenreInfo, Song, SongRanking } from '../types.ts';
+import type { Category, CategoryKind, GeneratorCriteria, GenreInfo, Song, SongRanking } from '../types.ts';
+import {
+  countFeatures,
+  describeShare,
+  groupByKind,
+  isCommon,
+  toggleCategory,
+  whichFeaturesQuestion,
+  type CategorySelection,
+} from './categoryKinds.ts';
 import { describeCriteria, EMPTY_CRITERIA, suggestPlaylistName } from './criteria.ts';
 import { toCsv, toFilename } from './csv.ts';
 import { formatCount, formatDuration, formatRelativeTime, formatTotalDuration, parseDuration } from './format.ts';
@@ -352,8 +361,8 @@ describe('Songliste', () => {
 
   test('songCsvRow schreibt Genres, Hauptgenres und Kategorien als Namen', () => {
     const categories = new Map<number, Category>([
-      [1, { id: 1, name: 'ruhig', color: '#2a78d6', description: null, songCount: 1 }],
-      [2, { id: 2, name: 'Abend', color: '#eb6834', description: null, songCount: 2 }],
+      [1, { id: 1, name: 'ruhig', color: '#2a78d6', description: null, kind: 'feature', exampleSongIds: [], songCount: 1 }],
+      [2, { id: 2, name: 'Abend', color: '#eb6834', description: null, kind: 'feature', exampleSongIds: [], songCount: 2 }],
     ]);
     const row = songCsvRow(
       {
@@ -399,9 +408,82 @@ describe('Generator-Kriterien', () => {
   });
 });
 
+describe('Arten der Kategorien', () => {
+  const category = (id: number, kind: CategoryKind, name: string): Category => ({
+    id,
+    name,
+    color: '#2a78d6',
+    description: null,
+    kind,
+    exampleSongIds: [],
+    songCount: 0,
+  });
+  const groovy = category(1, 'feature', 'groovy');
+  const epic = category(2, 'feature', 'episch');
+  const dreamy = category(3, 'feature', 'verträumt');
+  const nostalgic = category(4, 'feature', 'nostalgisch');
+  const sport = category(5, 'occasion', 'Sport');
+  const happy = category(6, 'mood', 'fröhlich');
+  const byId = new Map([groovy, epic, dreamy, nostalgic, sport, happy].map((item) => [item.id, item]));
+  const select = (categoryIds: number[], pending: number | null = null): CategorySelection => ({ categoryIds, pending });
+
+  test('groupByKind: Merkmale, Anlässe, Stimmungen in fester Reihenfolge, leere Arten fehlen', () => {
+    const groups = groupByKind([happy, groovy, sport, epic]);
+    expect(groups.map((group) => group.kind)).toEqual(['feature', 'occasion', 'mood']);
+    expect(groups[0]!.categories.map((item) => item.name)).toEqual(['groovy', 'episch']);
+    expect(groupByKind([sport]).map((group) => group.kind)).toEqual(['occasion']);
+  });
+
+  test('nur Merkmale zählen zur Höchstzahl, Anlässe und Stimmungen nicht', () => {
+    expect(countFeatures([groovy.id, sport.id, happy.id, 99], byId)).toBe(1);
+    const full = select([groovy.id, epic.id, dreamy.id]);
+    expect(toggleCategory(full, sport.id, byId, 3)).toEqual(select([groovy.id, epic.id, dreamy.id, sport.id]));
+    expect(toggleCategory(full, happy.id, byId, 3).pending).toBeNull();
+  });
+
+  test('ein viertes Merkmal wartet, bis ein anderes abgewählt ist, und rückt dann nach', () => {
+    const full = select([groovy.id, epic.id, dreamy.id]);
+    const waiting = toggleCategory(full, nostalgic.id, byId, 3);
+    expect(waiting).toEqual(select([groovy.id, epic.id, dreamy.id], nostalgic.id));
+    // Ein Anlass abwählen schafft keinen Platz für Merkmale.
+    const withSport = toggleCategory(waiting, sport.id, byId, 3);
+    expect(toggleCategory(withSport, sport.id, byId, 3).pending).toBe(nostalgic.id);
+    expect(toggleCategory(waiting, epic.id, byId, 3)).toEqual(select([groovy.id, dreamy.id, nostalgic.id]));
+  });
+
+  test('ein zweiter Klick auf das wartende Merkmal verwirft es', () => {
+    const waiting = select([groovy.id, epic.id, dreamy.id], nostalgic.id);
+    expect(toggleCategory(waiting, nostalgic.id, byId, 3)).toEqual(select([groovy.id, epic.id, dreamy.id]));
+  });
+
+  test('mehr Merkmale als erlaubt bleiben; Neues kommt erst dazu, wenn Platz ist', () => {
+    const tooMany = select([groovy.id, epic.id, dreamy.id, nostalgic.id]);
+    const extra = category(7, 'feature', 'tanzbar');
+    const known = new Map(byId).set(extra.id, extra);
+    const waiting = toggleCategory(tooMany, extra.id, known, 3);
+    expect(waiting.pending).toBe(extra.id);
+    const oneLess = toggleCategory(waiting, groovy.id, known, 3);
+    expect(oneLess).toEqual(select([epic.id, dreamy.id, nostalgic.id], extra.id));
+    expect(toggleCategory(oneLess, epic.id, known, 3)).toEqual(select([dreamy.id, nostalgic.id, extra.id]));
+    // Mit höherer Grenze kommt es sofort dazu.
+    expect(toggleCategory(tooMany, extra.id, known, 5).categoryIds).toContain(extra.id);
+  });
+
+  test('Rückfrage, Anteil an der Bibliothek und die Grenze „unterscheidet kaum“', () => {
+    expect(whichFeaturesQuestion(3)).toBe('Welche drei treffen am meisten zu?');
+    expect(whichFeaturesQuestion(5)).toBe('Welche fünf treffen am meisten zu?');
+    expect(whichFeaturesQuestion(1)).toBe('Welches trifft am meisten zu?');
+    expect(describeShare(58, 92)).toBe('58 von 92 Songs, 63 %');
+    expect(describeShare(0, 0)).toBe('0 von 0 Songs, 0 %');
+    expect(isCommon(37, 92)).toBe(true);
+    expect(isCommon(36, 92)).toBe(false);
+    expect(isCommon(0, 0)).toBe(false);
+  });
+});
+
 describe('Stimmungsfeld', () => {
   const categories = new Map<number, Category>([
-    [1, { id: 1, name: 'Party', color: '#eb6834', description: null, songCount: 0 }],
+    [1, { id: 1, name: 'Party', color: '#eb6834', description: null, kind: 'feature', exampleSongIds: [], songCount: 0 }],
   ]);
   const criteria = (overrides: Partial<GeneratorCriteria>): GeneratorCriteria => ({
     ...EMPTY_CRITERIA,
@@ -763,9 +845,9 @@ describe('Vorschläge aus ähnlichen Songs', () => {
   const CALM = 2;
   const PARTY = 3;
   const categories = new Map<number, Category>([
-    [MELANCHOLY, { id: MELANCHOLY, name: 'melancholisch', color: '#2a78d6', description: null, songCount: 0 }],
-    [CALM, { id: CALM, name: 'ruhig', color: '#1baf7a', description: null, songCount: 0 }],
-    [PARTY, { id: PARTY, name: 'Party', color: '#eb6834', description: null, songCount: 0 }],
+    [MELANCHOLY, { id: MELANCHOLY, name: 'melancholisch', color: '#2a78d6', description: null, kind: 'feature', exampleSongIds: [], songCount: 0 }],
+    [CALM, { id: CALM, name: 'ruhig', color: '#1baf7a', description: null, kind: 'feature', exampleSongIds: [], songCount: 0 }],
+    [PARTY, { id: PARTY, name: 'Party', color: '#eb6834', description: null, kind: 'feature', exampleSongIds: [], songCount: 0 }],
   ]);
   const cash = (overrides: Partial<Song>) => song({ artist: 'Johnny Cash', ...overrides });
   const target = (overrides: Partial<SuggestionTarget> = {}): SuggestionTarget => ({

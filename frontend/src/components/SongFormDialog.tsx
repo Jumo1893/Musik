@@ -11,6 +11,13 @@ import { librarySuggestions, type ScaleHint } from '../lib/suggestions.ts';
 import { LANGUAGES, sameLanguage, suggestLanguage, type LanguageSuggestion } from '../lib/languages.ts';
 import { describePlace, describeSuggestion } from '../lib/ranking.ts';
 import {
+  countFeatures,
+  DEFAULT_MAX_FEATURES,
+  KIND_LABELS,
+  toggleCategory as toggleCategorySelection,
+  whichFeaturesQuestion,
+} from '../lib/categoryKinds.ts';
+import {
   useById,
   useCategories,
   useConfig,
@@ -18,10 +25,12 @@ import {
   useGenreIndex,
   useRankingBySong,
   useSaveSong,
+  useSettings,
   useSongs,
   useYoutubeStatus,
 } from '../queries.ts';
-import type { GenreMatch, LookupResult, Song, SongInput, SongRanking } from '../types.ts';
+import type { Category, GenreMatch, LookupResult, Song, SongInput, SongRanking } from '../types.ts';
+import { CategoryGroups } from './CategoryGroups.tsx';
 import { CategoryFormDialog, suggestCategoryColor } from './CategoryFormDialog.tsx';
 import { GenrePicker } from './GenrePicker.tsx';
 import { MoodField } from './MoodField.tsx';
@@ -66,6 +75,8 @@ interface FormState {
   youtubeMusicUrl: string;
   artworkUrl: string;
   categoryIds: number[];
+  /** Merkmal über der Höchstzahl: kommt erst dazu, wenn ein anderes abgewählt ist (wird nicht gespeichert) */
+  pendingCategoryId: number | null;
   /**
    * Genres, die eine Suche eingetragen hat (Treffer der Online-Suche oder MusicBrainz), samt dem
    * Song, zu dem sie gehören. Solange sie unverändert im Feld stehen, darf eine neue Suche sie ersetzen.
@@ -119,6 +130,7 @@ const EMPTY_FORM: FormState = {
   youtubeMusicUrl: '',
   artworkUrl: '',
   categoryIds: [],
+  pendingCategoryId: null,
   autoGenres: null,
   autoYoutube: null,
   hitYear: null,
@@ -148,6 +160,7 @@ function formFromSong(song: Song): FormState {
     youtubeMusicUrl: song.youtubeMusicUrl ?? '',
     artworkUrl: song.artworkUrl ?? '',
     categoryIds: song.categoryIds,
+    pendingCategoryId: null,
     autoGenres: null,
     autoYoutube: null,
     hitYear: null,
@@ -728,6 +741,10 @@ function SongForm({ song, onClose, onOpenSong, initialSearch, onSaved }: SongFor
 
   const categories = useCategories();
   const songs = useSongs();
+  const songsById = useById(songs.data);
+  const maxFeatures = useSettings().data?.maxFeaturesPerSong ?? DEFAULT_MAX_FEATURES;
+  /** Kategorie unter der Maus bzw. mit dem Fokus: Ihre Bedeutung steht unter den Kategorien. */
+  const [pointedCategoryId, setPointedCategoryId] = useState<number | null>(null);
   const genreOptions = useMemo(() => distinctGenres(songs.data ?? []), [songs.data]);
   const findDuplicate = useMemo(() => duplicateFinder(songs.data ?? [], song?.id ?? null), [songs.data, song]);
   const genreIndex = useGenreIndex();
@@ -794,13 +811,17 @@ function SongForm({ song, onClose, onOpenSong, initialSearch, onSaved }: SongFor
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  function toggleCategory(categoryId: number) {
-    setForm((current) => ({
-      ...current,
-      categoryIds: current.categoryIds.includes(categoryId)
-        ? current.categoryIds.filter((existing) => existing !== categoryId)
-        : [...current.categoryIds, categoryId],
-    }));
+  /** Wählt eine Kategorie an oder ab; ein Merkmal über der Höchstzahl wartet, bis ein anderes abgewählt ist. */
+  function toggleCategory(categoryId: number, known: ReadonlyMap<number, Category> = categoriesById) {
+    setForm((current) => {
+      const next = toggleCategorySelection(
+        { categoryIds: current.categoryIds, pending: current.pendingCategoryId },
+        categoryId,
+        known,
+        maxFeatures,
+      );
+      return { ...current, categoryIds: next.categoryIds, pendingCategoryId: next.pending };
+    });
   }
 
   /** Prüft, ob es den Song schon gibt: über einen gespeicherten Link oder Titel und Interpret. */
@@ -1329,23 +1350,89 @@ function SongForm({ song, onClose, onOpenSong, initialSearch, onSaved }: SongFor
     </div>
   );
 
+  const featureCount = countFeatures(form.categoryIds, categoriesById);
+  const pendingCategory = form.pendingCategoryId === null ? undefined : categoriesById.get(form.pendingCategoryId);
+  const pointedCategory = pointedCategoryId === null ? undefined : categoriesById.get(pointedCategoryId);
+  const pointedExamples = (pointedCategory?.exampleSongIds ?? [])
+    .map((exampleId) => songsById.get(exampleId))
+    .filter((example) => example !== undefined);
+
   const categorySection = (
     <fieldset className="form-section">
       <legend>Kategorien</legend>
-      <div className="chip-list">
-        {(categories.data ?? []).map((category) => (
-          <ChipToggle
-            key={category.id}
-            category={category}
-            pressed={form.categoryIds.includes(category.id)}
-            onToggle={() => toggleCategory(category.id)}
-          />
-        ))}
-        <button type="button" className="chip chip-add" onClick={() => setCreatingCategory(true)}>
-          <Plus size={14} aria-hidden />
-          Neue Kategorie
-        </button>
+      <div
+        onMouseLeave={() => setPointedCategoryId(null)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setPointedCategoryId(null);
+        }}
+      >
+        <CategoryGroups
+          label="Kategorien des Songs"
+          categories={categories.data ?? []}
+          headingNote={(kind) =>
+            kind === 'feature' ? (
+              <span className={`kind-count ${featureCount > maxFeatures ? 'kind-count-over' : ''}`}>
+                {' '}
+                · {featureCount} von {maxFeatures}
+              </span>
+            ) : null
+          }
+          renderChip={(category) => (
+            <span
+              key={category.id}
+              className="chip-slot"
+              onMouseEnter={() => setPointedCategoryId(category.id)}
+              onFocus={() => setPointedCategoryId(category.id)}
+            >
+              <ChipToggle
+                category={category}
+                pressed={form.categoryIds.includes(category.id)}
+                pending={form.pendingCategoryId === category.id}
+                onToggle={() => toggleCategory(category.id)}
+              />
+            </span>
+          )}
+        >
+          <div className="chip-list">
+            <button type="button" className="chip chip-add" onClick={() => setCreatingCategory(true)}>
+              <Plus size={14} aria-hidden />
+              Neue Kategorie
+            </button>
+          </div>
+        </CategoryGroups>
+        <p className="category-info">
+          {pointedCategory ? (
+            <>
+              <strong>{pointedCategory.name}</strong>{' '}
+              <span className="category-info-kind">({KIND_LABELS[pointedCategory.kind].one})</span> –{' '}
+              {pointedCategory.description ?? 'noch ohne Beschreibung'}
+              {pointedExamples.length > 0 && (
+                <> · z. B. {pointedExamples.map((example) => `„${example.title}“`).join(', ')}</>
+              )}
+            </>
+          ) : (
+            'Zeig auf eine Kategorie, um ihre Bedeutung und Beispielsongs zu sehen.'
+          )}
+        </p>
       </div>
+      {pendingCategory && (
+        <p className="feature-limit-note" role="status">
+          Höchstens {maxFeatures} Merkmale je Song. {whichFeaturesQuestion(maxFeatures)} Wähl eins ab, dann kommt „
+          {pendingCategory.name}“ dazu.{' '}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => setForm((current) => ({ ...current, pendingCategoryId: null }))}
+          >
+            Doch nicht
+          </button>
+        </p>
+      )}
+      {!pendingCategory && featureCount > maxFeatures && (
+        <p className="field-hint">
+          Mehr Merkmale als vorgesehen: Sie bleiben, neue kommen aber erst dazu, wenn du welche abwählst.
+        </p>
+      )}
       {suggestions.categories.length > 0 && (
         <div className="suggestion-row" role="group" aria-label="Vorschläge aus ähnlichen Songs deiner Bibliothek">
           <span className="suggestion-label">Passt vielleicht:</span>
@@ -1744,9 +1831,7 @@ function SongForm({ song, onClose, onOpenSong, initialSearch, onSaved }: SongFor
           category={null}
           suggestedColor={suggestCategoryColor(categories.data ?? [])}
           onClose={() => setCreatingCategory(false)}
-          onSaved={(category) =>
-            setForm((current) => ({ ...current, categoryIds: [...current.categoryIds, category.id] }))
-          }
+          onSaved={(category) => toggleCategory(category.id, new Map(categoriesById).set(category.id, category))}
         />
       )}
 

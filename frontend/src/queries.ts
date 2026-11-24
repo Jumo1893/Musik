@@ -8,12 +8,15 @@ import { api } from './api.ts';
 import { GenreIndex } from './lib/genres.ts';
 import type {
   Category,
+  CategoryGenreConversion,
   CategoryInput,
+  CategoryKind,
   Comparison,
   ComparisonResult,
   NotedSong,
   Playlist,
   PlaylistInput,
+  Settings,
   Song,
   SongInput,
   SongRanking,
@@ -28,6 +31,7 @@ export const queryKeys = {
   config: ['config'],
   merkliste: ['merkliste'],
   ranking: ['ranking'],
+  settings: ['settings'],
 } as const;
 
 /**
@@ -178,6 +182,24 @@ export function useSaveCategory() {
 
 export function useDeleteCategory() {
   return useChange<number, void>(api.categories.remove);
+}
+
+export function useSetCategoryKinds() {
+  return useChange<Array<{ categoryId: number; kind: CategoryKind }>, Category[]>(api.categories.setKinds);
+}
+
+export function useConvertCategoryToGenre() {
+  return useChange<{ id: number; genre: string }, CategoryGenreConversion>(({ id, genre }) =>
+    api.categories.convertToGenre(id, genre),
+  );
+}
+
+export function useSettings() {
+  return useQuery({ queryKey: queryKeys.settings, queryFn: api.settings.get });
+}
+
+export function useUpdateSettings() {
+  return useChange<{ maxFeaturesPerSong?: number }, Settings>(api.settings.update);
 }
 
 export function useCreatePlaylist() {

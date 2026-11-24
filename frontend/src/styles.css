@@ -3982,3 +3982,254 @@ code {
   color: var(--text-secondary);
   font-size: 12.5px;
 }
+
+/* ---------------------------------------------------- Arten der Kategorien */
+
+/* Merkmale, Anlässe, Stimmungen: je Art eine kleine Überschrift über den Chips */
+.kind-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kind-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.kind-heading {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.kind-count {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.kind-count-over {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.filter-chips .kind-groups {
+  gap: 8px;
+}
+
+.chip-slot {
+  display: inline-flex;
+}
+
+/* Merkmal über der Höchstzahl: wartet, bis ein anderes abgewählt ist */
+.chip-toggle.chip-pending {
+  border-style: dashed;
+  border-color: var(--chip-color);
+  color: var(--text);
+}
+
+.feature-limit-note {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  font-size: 13px;
+}
+
+/* Bedeutung der Kategorie unter der Maus bzw. mit dem Fokus */
+.category-info {
+  min-height: 2.6em;
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.category-info strong {
+  color: var(--text);
+}
+
+.category-info-kind {
+  color: var(--text-muted);
+}
+
+/* Kategorien-Seite: je Art ein Abschnitt */
+.kind-section {
+  margin-bottom: 24px;
+}
+
+.kind-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+
+.kind-section-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.kind-section-hint {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.max-features {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.max-features .input {
+  width: auto;
+  height: 32px;
+  padding: 0 8px;
+}
+
+.category-card-examples {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.category-card-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.category-card-warning svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+
+.kinds-confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 24px;
+  padding: 16px 18px;
+  border-color: var(--accent);
+}
+
+.kinds-confirm h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.kinds-confirm p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+
+.kinds-confirm-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
+  gap: 6px 16px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kinds-confirm-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kinds-confirm-list .segmented button {
+  padding: 4px 8px;
+  font-size: 12.5px;
+}
+
+.page-note {
+  margin: 0 0 16px;
+}
+
+.modal-text {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+
+/* Kategorie-Dialog: Beispielsongs */
+.field-label-note {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.example-list,
+.example-candidates {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.example-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.example-text {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.example-title,
+.example-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.example-artist {
+  color: var(--text-secondary);
+}
+
+.example-candidate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.example-candidate:hover {
+  background: var(--hover);
+}

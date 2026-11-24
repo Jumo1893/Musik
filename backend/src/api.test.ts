@@ -62,6 +62,7 @@ describe('API', { skip: unavailable ?? false }, () => {
   let server: Server;
   let baseUrl: string;
   let seededCategories: string[];
+  let seededKinds: Map<string, string>;
   /** Nachgebautes Google; wird vor jedem Test neu angelegt. */
   let fake = new FakeGoogle();
   /** Nachgebautes songbpm.com: kennt zwei Songs, die gestellten Suchen werden mitgeschrieben. */
@@ -198,8 +199,9 @@ describe('API', { skip: unavailable ?? false }, () => {
     await runAsAdmin(`CREATE DATABASE ${databaseName}`);
     pool = createPool({ ...config.db, database: databaseName });
     await migrate(pool);
-    const { rows } = await pool.query<{ name: string }>('SELECT name FROM categories ORDER BY id');
+    const { rows } = await pool.query<{ name: string; kind: string }>('SELECT name, kind FROM categories ORDER BY id');
     seededCategories = rows.map((row) => row.name);
+    seededKinds = new Map(rows.map((row) => [row.name, row.kind]));
 
     const youtube = new YoutubeService({
       pool,
@@ -240,7 +242,7 @@ describe('API', { skip: unavailable ?? false }, () => {
     bpmSearches.length = 0;
     genreSearches.length = 0;
     await pool.query(
-      'TRUNCATE songs, playlists, categories, merkliste, youtube_account, youtube_quota_usage RESTART IDENTITY CASCADE',
+      'TRUNCATE songs, playlists, categories, merkliste, youtube_account, youtube_quota_usage, settings RESTART IDENTITY CASCADE',
     );
     fake = new FakeGoogle();
     await pool.query(
@@ -256,6 +258,13 @@ describe('API', { skip: unavailable ?? false }, () => {
       assert.ok(seededCategories.includes('Einschlafen'));
       assert.equal(seededCategories.length, 20);
       assert.equal(new Set(seededCategories.map((name) => name.toLowerCase())).size, 20);
+      // Vorgeschlagene Arten: Stimmungen, Anlässe, alles andere Merkmal
+      assert.equal(seededKinds.get('melancholisch'), 'mood');
+      assert.equal(seededKinds.get('fröhlich'), 'mood');
+      assert.equal(seededKinds.get('Sport'), 'occasion');
+      assert.equal(seededKinds.get('Mitsingen'), 'occasion');
+      assert.equal(seededKinds.get('episch'), 'feature');
+      assert.equal(seededKinds.get('romantisch'), 'feature');
       assert.deepEqual(await migrate(pool), []);
     });
 
@@ -645,6 +654,8 @@ describe('API', { skip: unavailable ?? false }, () => {
         name: 'Roadtrip',
         color: '#e34948',
         description: null,
+        kind: 'feature',
+        exampleSongIds: [],
         songCount: 0,
       });
 
@@ -679,6 +690,103 @@ describe('API', { skip: unavailable ?? false }, () => {
       const song = await createSong({ title: 'a', artist: 'x', categoryIds: [CALM, LOUD] });
       assert.equal((await api('DELETE', `/api/categories/${CALM}`)).status, 204);
       assert.deepEqual((await api('GET', `/api/songs/${song.id}`)).body.categoryIds, [LOUD]);
+    });
+
+    test('Art und Beispielsongs: nur Songs der Kategorie, höchstens drei, in gewählter Reihenfolge', async () => {
+      const first = await createSong({ title: 'Erster', artist: 'x', categoryIds: [CALM] });
+      const second = await createSong({ title: 'Zweiter', artist: 'x', categoryIds: [CALM, LOUD] });
+      const third = await createSong({ title: 'Dritter', artist: 'x', categoryIds: [CALM] });
+      const other = await createSong({ title: 'Anders', artist: 'x', categoryIds: [LOUD] });
+
+      const occasion = await api('POST', '/api/categories', { name: 'Ski', kind: 'occasion' });
+      assert.equal(occasion.status, 201);
+      assert.equal(occasion.body.kind, 'occasion');
+      assert.equal((await api('POST', '/api/categories', { name: 'Neu', kind: 'Laune' })).status, 400);
+
+      const withExamples = await api('PUT', `/api/categories/${CALM}`, {
+        name: 'ruhig',
+        kind: 'feature',
+        exampleSongIds: [second.id, first.id, second.id],
+      });
+      assert.equal(withExamples.status, 200);
+      assert.deepEqual(withExamples.body.exampleSongIds, [second.id, first.id], 'doppelte zählen einmal');
+
+      const foreign = await api('PUT', `/api/categories/${CALM}`, { name: 'ruhig', exampleSongIds: [first.id, other.id] });
+      assert.equal(foreign.status, 400);
+      assert.equal(foreign.body.fields.exampleSongIds, 'Als Beispiel taugen nur Songs, die die Kategorie tragen.');
+      const tooMany = await api('PUT', `/api/categories/${CALM}`, {
+        name: 'ruhig',
+        exampleSongIds: [first.id, second.id, third.id, other.id],
+      });
+      assert.equal(tooMany.status, 400);
+      const unchanged = (await api('GET', '/api/categories')).body.find((category: Json) => category.id === CALM);
+      assert.deepEqual(unchanged.exampleSongIds, [second.id, first.id], 'ein abgelehntes Speichern ändert nichts');
+
+      // Verliert ein Song die Kategorie, ist er kein Beispiel mehr; ein gelöschter Song ebenso.
+      await api('PUT', `/api/songs/${second.id}`, { title: 'Zweiter', artist: 'x', categoryIds: [LOUD] });
+      await api('DELETE', `/api/songs/${first.id}`);
+      const after = (await api('GET', '/api/categories')).body.find((category: Json) => category.id === CALM);
+      assert.deepEqual(after.exampleSongIds, []);
+    });
+
+    test('vorgeschlagene Arten bestätigen und die Höchstzahl der Merkmale einstellen', async () => {
+      assert.deepEqual((await api('GET', '/api/settings')).body, { maxFeaturesPerSong: 3, categoryKindsConfirmed: false });
+
+      const unknown = await api('PUT', '/api/categories/kinds', {
+        kinds: [
+          { categoryId: CALM, kind: 'mood' },
+          { categoryId: 999, kind: 'feature' },
+        ],
+      });
+      assert.equal(unknown.status, 400);
+      const calmBefore = (await api('GET', '/api/categories')).body.find((category: Json) => category.id === CALM);
+      assert.equal(calmBefore.kind, 'feature', 'nichts geändert');
+      assert.equal((await api('GET', '/api/settings')).body.categoryKindsConfirmed, false);
+
+      const confirmed = await api('PUT', '/api/categories/kinds', {
+        kinds: [
+          { categoryId: CALM, kind: 'mood' },
+          { categoryId: SUMMER, kind: 'occasion' },
+        ],
+      });
+      assert.equal(confirmed.status, 200);
+      assert.deepEqual(
+        confirmed.body.map((category: Json) => [category.name, category.kind]),
+        [
+          ['laut', 'feature'],
+          ['ruhig', 'mood'],
+          ['Sommer', 'occasion'],
+        ],
+      );
+      assert.equal((await api('GET', '/api/settings')).body.categoryKindsConfirmed, true);
+
+      const four = await api('PATCH', '/api/settings', { maxFeaturesPerSong: 4 });
+      assert.deepEqual(four.body, { maxFeaturesPerSong: 4, categoryKindsConfirmed: true });
+      assert.equal((await api('PATCH', '/api/settings', { maxFeaturesPerSong: 11 })).status, 400);
+      assert.equal((await api('PATCH', '/api/settings', { maxFeaturesPerSong: 2.5 })).status, 400);
+      assert.equal((await api('PATCH', '/api/settings', { theme: 'dunkel' })).status, 400);
+      assert.equal((await api('GET', '/api/settings')).body.maxFeaturesPerSong, 4);
+    });
+
+    test('„In Genre umwandeln“ trägt allen Songs das Genre ein und löscht die Kategorie', async () => {
+      const pop = await createSong({ title: 'Pop', artist: 'x', genres: ['Pop'], categoryIds: [LOUD] });
+      const already = await createSong({ title: 'Schon', artist: 'x', genres: ['Soundtrack'], categoryIds: [LOUD] });
+      const without = await createSong({ title: 'Ohne', artist: 'x', genres: ['Rock'], categoryIds: [CALM] });
+
+      assert.equal((await api('POST', `/api/categories/${LOUD}/genre`, { genre: '  ' })).status, 400);
+      assert.equal((await api('POST', '/api/categories/999/genre', { genre: 'Soundtrack' })).status, 404);
+
+      // „filmmusik“ ist in der Genre-Liste eine andere Schreibweise von „Soundtrack“.
+      const converted = await api('POST', `/api/categories/${LOUD}/genre`, { genre: 'filmmusik' });
+      assert.equal(converted.status, 200);
+      assert.deepEqual(converted.body, { genre: 'Soundtrack', songCount: 2, songsWithNewGenre: 1 });
+
+      assert.deepEqual((await api('GET', `/api/songs/${pop.id}`)).body.genres, ['Pop', 'Soundtrack']);
+      assert.deepEqual((await api('GET', `/api/songs/${already.id}`)).body.genres, ['Soundtrack']);
+      assert.deepEqual((await api('GET', `/api/songs/${without.id}`)).body.genres, ['Rock']);
+      assert.deepEqual((await api('GET', `/api/songs/${pop.id}`)).body.categoryIds, []);
+      const names = (await api('GET', '/api/categories')).body.map((category: Json) => category.name);
+      assert.deepEqual(names, ['ruhig', 'Sommer']);
     });
   });
 
