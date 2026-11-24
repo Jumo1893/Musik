@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { withTransaction, type Pool } from '../db.ts';
 import { notFound, parseId } from '../errors.ts';
 import { generatorCriteriaSchema, playlistInputSchema, youtubeExportSchema } from '../schemas.ts';
+import { loadRankings } from '../services/comparisonStore.ts';
 import { generatePlaylist } from '../services/generator.ts';
 import {
   createPlaylist,
@@ -25,7 +26,10 @@ export function playlistsRouter(pool: Pool, youtube: YoutubeService): Router {
   // Liefert nur einen Vorschlag; gespeichert wird erst über POST /api/playlists.
   router.post('/generate', async (req, res) => {
     const criteria = generatorCriteriaSchema.parse(req.body);
-    res.json(generatePlaylist(await listSongs(pool), criteria));
+    const [songs, rankings] = await Promise.all([listSongs(pool), loadRankings(pool)]);
+    // Innerhalb einer Sternstufe zählt der Platz aus dem Vergleichen.
+    const withPlaces = songs.map((song) => ({ ...song, rankedRating: rankings.get(song.id)?.rankedRating ?? null }));
+    res.json(generatePlaylist(withPlaces, criteria));
   });
 
   router.get('/:id', async (req, res) => {

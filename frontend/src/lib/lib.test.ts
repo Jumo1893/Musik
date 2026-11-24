@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { Category, GeneratorCriteria, GenreInfo, Song } from '../types.ts';
+import type { Category, GeneratorCriteria, GenreInfo, Song, SongRanking } from '../types.ts';
 import { describeCriteria, EMPTY_CRITERIA } from './criteria.ts';
 import { toCsv, toFilename } from './csv.ts';
 import { formatCount, formatDuration, formatRelativeTime, formatTotalDuration, parseDuration } from './format.ts';
@@ -21,6 +21,15 @@ import {
   YOUTUBE_QUEUE_LIMIT,
 } from './links.ts';
 import { duplicateFinder } from './songMatching.ts';
+import {
+  compareActionForKey,
+  describePlace,
+  describeSuggestion,
+  forgetPair,
+  levelProgress,
+  rankedRatingOf,
+  rememberPair,
+} from './ranking.ts';
 import { librarySuggestions, type SuggestionTarget } from './suggestions.ts';
 import { libraryLanguages, suggestLanguage } from './languages.ts';
 import {
@@ -763,5 +772,98 @@ describe('Sprache', () => {
     ]);
     expect(songCsvRow(german, new Map()).at(-1)).toBe('Deutsch');
     expect(SONG_CSV_HEADER.at(-1)).toBe('Sprache');
+  });
+});
+
+describe('Vergleichen', () => {
+  function ranking(overrides: Partial<SongRanking> & { songId: number }): SongRanking {
+    return {
+      rating: 4,
+      comparisons: 0,
+      strength: 1,
+      place: null,
+      levelSize: 50,
+      rankedRating: 4,
+      suggestion: null,
+      ...overrides,
+    };
+  }
+
+  test('describePlace nennt Platz, Stufe und Vergleiche', () => {
+    expect(describePlace(ranking({ songId: 1, place: 7, comparisons: 12 }))).toBe('Platz 7 von 50 mit 4 Sternen (12 Vergleiche)');
+    expect(describePlace(ranking({ songId: 1, rating: 1, levelSize: 2, place: 1, comparisons: 1 }))).toBe(
+      'Platz 1 von 2 mit 1 Stern (1 Vergleich)',
+    );
+    expect(describePlace(ranking({ songId: 1 }))).toBe('Noch nicht verglichen');
+    expect(describePlace(ranking({ songId: 1, rating: null, levelSize: null, rankedRating: null }))).toBeNull();
+    expect(describePlace(undefined)).toBeNull();
+  });
+
+  test('describeSuggestion begründet Vorschläge in beide Richtungen und für Songs ohne Sterne', () => {
+    expect(describeSuggestion({ rating: 5, againstRating: 5, won: 4, drawn: 0, lost: 1 }, 4)).toBe(
+      'gewinnt 4 von 5 Vergleichen gegen Songs mit 5 Sternen',
+    );
+    expect(describeSuggestion({ rating: 3, againstRating: 3, won: 1, drawn: 1, lost: 3 }, 4)).toBe(
+      'verliert 3 von 5 Vergleichen gegen Songs mit 3 Sternen, 1× gleich gern',
+    );
+    expect(describeSuggestion({ rating: 4, againstRating: null, won: 3, drawn: 0, lost: 2 }, null)).toBe(
+      '3 von 5 Vergleichen gewonnen',
+    );
+  });
+
+  test('sortSongs ordnet gleiche Sterne nach dem Platz aus dem Vergleichen', () => {
+    const top = song({ rating: 4 });
+    const bottom = song({ rating: 4 });
+    const middle = song({ rating: 4 });
+    const five = song({ rating: 5 });
+    const none = song({ rating: null });
+    const rankings = new Map([
+      [top.id, ranking({ songId: top.id, rankedRating: 4.45, place: 1 })],
+      [bottom.id, ranking({ songId: bottom.id, rankedRating: 3.55, place: 3 })],
+      [middle.id, ranking({ songId: middle.id, rankedRating: 4 })],
+      [five.id, ranking({ songId: five.id, rating: 5, rankedRating: 4.6 })],
+    ]);
+    const sort = { key: 'rating', descending: true } as const;
+    expect(sortSongs([bottom, none, middle, five, top], sort, rankings)).toEqual([five, top, middle, bottom, none]);
+    // Ohne Reihenfolge zählen nur die Sterne, wie bisher.
+    expect(sortSongs([five, top, none], { key: 'rating', descending: false })).toEqual([top, five, none]);
+    // Passt die Reihenfolge nicht mehr zu den Sternen (gerade geändert), zählen die Sterne.
+    const changed = song({ rating: 3 });
+    const stale = new Map([[changed.id, ranking({ songId: changed.id, rating: 4, rankedRating: 4.45 })]]);
+    expect(rankedRatingOf(changed, stale)).toBe(3);
+  });
+
+  test('Tasten der Vergleichsseite', () => {
+    expect(compareActionForKey('ArrowLeft')).toEqual({ type: 'answer', result: 'left' });
+    expect(compareActionForKey('ArrowRight')).toEqual({ type: 'answer', result: 'right' });
+    expect(compareActionForKey('ArrowDown')).toEqual({ type: 'answer', result: 'equal' });
+    expect(compareActionForKey(' ')).toEqual({ type: 'skip' });
+    expect(compareActionForKey('Escape')).toEqual({ type: 'end' });
+    expect(compareActionForKey('Backspace')).toEqual({ type: 'undo' });
+    expect(compareActionForKey('ArrowUp')).toBeNull();
+    expect(compareActionForKey('a')).toBeNull();
+  });
+
+  test('eine Runde merkt sich gezeigte Paare und vergisst sie beim Zurücknehmen', () => {
+    let pairs = rememberPair([], [1, 2]);
+    pairs = rememberPair(pairs, [3, 4]);
+    pairs = rememberPair(pairs, [2, 1]);
+    expect(pairs).toEqual([[1, 2], [3, 4], [2, 1]]);
+    expect(forgetPair(pairs, [1, 2])).toEqual([[1, 2], [3, 4]]);
+    expect(forgetPair(pairs, [5, 6])).toEqual(pairs);
+    expect(rememberPair([[1, 2], [3, 4]], [5, 6], 2)).toEqual([[3, 4], [5, 6]]);
+  });
+
+  test('levelProgress fasst den Stand je Stufe zusammen', () => {
+    const rankings = [
+      ranking({ songId: 1, rating: 4, comparisons: 3 }),
+      ranking({ songId: 2, rating: 4, comparisons: 0 }),
+      ranking({ songId: 3, rating: 5, comparisons: 2 }),
+      ranking({ songId: 4, rating: null, comparisons: 1 }),
+    ];
+    expect(levelProgress(rankings)).toEqual([
+      { rating: 5, songs: 1, compared: 1, averageComparisons: 2 },
+      { rating: 4, songs: 2, compared: 1, averageComparisons: 1.5 },
+    ]);
   });
 });

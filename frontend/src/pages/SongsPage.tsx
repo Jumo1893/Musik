@@ -16,8 +16,9 @@ import {
 import { downloadTextFile, toCsv } from '../lib/csv.ts';
 import { libraryLanguages } from '../lib/languages.ts';
 import { formatDuration, formatSongCount, formatTotalDuration } from '../lib/format.ts';
+import { describePlace } from '../lib/ranking.ts';
 import { filterSongs, SONG_CSV_HEADER, songCsvRow, sortSongs, totalDuration, type SortState } from '../lib/songs.ts';
-import { useById, useCategories, useSongs } from '../queries.ts';
+import { useById, useCategories, useRankingBySong, useSongs } from '../queries.ts';
 import type { Song } from '../types.ts';
 
 const SORT_OPTIONS: Array<{ id: string; label: string; sort: SortState }> = [
@@ -50,6 +51,8 @@ export function SongsPage() {
   const songs = useSongs();
   const categories = useCategories();
   const categoriesById = useById(categories.data);
+  // Innerhalb gleicher Sterne sortiert der Platz aus dem Vergleichen.
+  const rankings = useRankingBySong();
   const [searchParams, setSearchParams] = useSearchParams();
   const [text, setText] = useState('');
   const [sortId, setSortId] = useState(SORT_OPTIONS[0]!.id);
@@ -63,8 +66,8 @@ export function SongsPage() {
 
   const visible = useMemo(() => {
     const language = languageParam === null ? {} : { language: languageParam === LANGUAGE_NONE ? null : languageParam };
-    return sortSongs(filterSongs(songs.data ?? [], { text, categoryIds: selectedIds, onlyUncategorized, ...language }), sort);
-  }, [songs.data, text, selectedIds, onlyUncategorized, languageParam, sort]);
+    return sortSongs(filterSongs(songs.data ?? [], { text, categoryIds: selectedIds, onlyUncategorized, ...language }), sort, rankings);
+  }, [songs.data, text, selectedIds, onlyUncategorized, languageParam, sort, rankings]);
   const languages = useMemo(() => libraryLanguages(songs.data ?? []), [songs.data]);
 
   function setLanguage(value: string) {
@@ -260,7 +263,7 @@ export function SongsPage() {
                         <CategoryChips ids={song.categoryIds} categories={categoriesById} />
                       </td>
                       <td className="col-duration cell-number">{formatDuration(song.durationSeconds)}</td>
-                      <td className="col-rating">
+                      <td className="col-rating" title={describePlace(rankings.get(song.id)) ?? undefined}>
                         <Stars value={song.rating} />
                       </td>
                       <td className="col-links">

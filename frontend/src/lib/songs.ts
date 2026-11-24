@@ -1,8 +1,9 @@
 // Suchen, Filtern, Sortieren und Exportieren der Songliste im Browser.
 
-import type { Category, Song } from '../types.ts';
+import type { Category, Song, SongRanking } from '../types.ts';
 import type { CsvCell } from './csv.ts';
 import { formatDuration } from './format.ts';
+import { rankedRatingOf } from './ranking.ts';
 
 /** Gleiche Sprache, egal in welcher Groß- und Kleinschreibung (wie in languages.ts). */
 function sameLanguage(a: string, b: string): boolean {
@@ -61,7 +62,11 @@ function compareNumbers(a: number | null, b: number | null, direction: number): 
   return direction * (a - b);
 }
 
-export function sortSongs(songs: Song[], sort: SortState): Song[] {
+/**
+ * Sortiert die Songs. Nach Bewertung entscheidet innerhalb gleicher Sterne der Platz aus dem
+ * Vergleichen (`rankings`), wenn er bekannt ist.
+ */
+export function sortSongs(songs: Song[], sort: SortState, rankings?: ReadonlyMap<number, SongRanking>): Song[] {
   const direction = sort.descending ? -1 : 1;
   const byArtistThenTitle = (a: Song, b: Song) =>
     collator.compare(a.artist, b.artist) || collator.compare(a.title, b.title) || a.id - b.id;
@@ -75,7 +80,7 @@ export function sortSongs(songs: Song[], sort: SortState): Song[] {
       case 'duration':
         return compareNumbers(a.durationSeconds, b.durationSeconds, direction);
       case 'rating':
-        return compareNumbers(a.rating, b.rating, direction);
+        return compareNumbers(rankedRatingOf(a, rankings), rankedRatingOf(b, rankings), direction);
       case 'year':
         return compareNumbers(a.releaseYear, b.releaseYear, direction);
       case 'added':

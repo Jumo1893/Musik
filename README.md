@@ -11,6 +11,7 @@ Gespeichert werden nur Angaben und Links zu den Songs – **keine Audiodateien**
   Die Online-Suche holt die Angaben samt Cover und Apple-Music-Link aus dem iTunes-Katalog, sodass meist nur noch Kategorien und Bewertung fehlen.
   Tempo (BPM) und Genres schlägt der Song-Dialog automatisch nach, sobald Titel und Interpret feststehen: Tempo und Tonart auf [songbpm.com](https://songbpm.com), die Genres auf [MusicBrainz](https://musicbrainz.org). Ob der Text als explizit gilt, bringt ein Treffer von Apple mit (eine entschärfte Fassung zählt als explizit, weil das Original es ist); im Dialog lässt es sich ändern. Übernommen wird nur ein Treffer, bei dem Titel und Interpret passen, und nur in leere Felder – selbst eingetragene Werte bleiben. Weitere Genres von MusicBrainz stehen als Vorschläge unter dem Feld. Von MusicBrainz kommt auch das Jahr der Erstveröffentlichung (Single, EP oder Album, ohne Sampler, Live- und Remix-Alben): Stammt das Jahr des Treffers von einer Compilation oder Neuauflage, ersetzt der Dialog es und bietet das alte zum Zurückholen an. Bei Songs aus einem YouTube-Import werden Tempo, Genres und fehlende Jahre im Hintergrund nachgetragen. Für die vorhandene Bibliothek prüft „Erscheinungsjahre prüfen“ (unter Auswertung → Jahrzehnte) alle Jahre auf einmal.
 - **Merkliste** für unterwegs: einen gerade gehörten Song in Sekunden vormerken („Interpret – Titel“ oder ein Link), am Handy mit einer Hand. „Erfassen“ öffnet später den Song-Dialog mit dem vorgemerkten Text; nach dem Speichern verschwindet der Eintrag. Vorgemerktes zählt nicht als Song. Vom Handy erreichbar ist die App mit `WEB_BIND=0.0.0.0` (siehe [Einstellungen](#einstellungen)).
+- **Vergleichen**: zwei Songs mit gleich vielen Sternen nebeneinander, mit Cover und Hörprobe – man sagt nur, welchen man lieber hört (← links, → rechts, ↓ gleich gern, Leertaste überspringen, Rücktaste zurücknehmen, Esc beenden). Daraus entsteht eine Reihenfolge innerhalb jeder Sternstufe; jüngere Vergleiche zählen mehr (nach einem halben Jahr noch halb). Der Song-Dialog zeigt den Platz („Platz 7 von 50 mit 4 Sternen“), die Songliste sortiert bei „Beste Bewertung“ innerhalb gleicher Sterne danach, und der Generator rechnet damit: Der stärkste Song mit 4 Sternen zählt fast wie 4,5, der schwächste wie 3,5. Songs ohne Sterne kommen zuerst dran; nach fünf Vergleichen schlägt die App eine Stufe vor. Gewinnt ein Song die meisten Vergleiche gegen die nächsthöhere Stufe oder verliert er die meisten gegen die nächstniedrigere, schlägt sie andere Sterne vor – ändern muss man sie selbst.
 - **Kategorien** wie „melancholisch“ oder „aufpushend“: frei anlegbar, farbig, beliebig viele pro Song. 20 Kategorien sind als Startpunkt angelegt – Stimmungen wie „verträumt“ oder „episch“ und Anlässe wie „Sport“, „Roadtrip“ oder „Einschlafen“.
 - **Links zu Apple Music, YouTube und YouTube Music** an jedem Song. Ist ein Link gespeichert, führt der Knopf direkt zum Song, sonst zur Suche auf der Plattform. Ein YouTube-Link genügt auch für YouTube Music. Den YouTube-Link sucht der Song-Dialog selbst bei [Wikidata](https://www.wikidata.org) und MusicBrainz, ohne YouTube-Konto; für vorhandene Songs gibt es auf der Seite „YouTube“ die Aktion „Fehlende YouTube-Links ergänzen“.
 - **Auswertung**: Kennzahlen und Diagramme zu Kategorien, Interpreten, Genres, Jahrzehnten, Songlänge, Bewertung, Energie, Mitsingen und Sprachen, häufige Kategorie-Kombinationen und ein Überblick, wo noch Angaben fehlen.
@@ -43,7 +44,8 @@ Danach läuft die App unter <http://localhost:8090>. Mit `docker compose` funkti
 1. **Songs → Song hinzufügen**: Titel und Interpret ins Suchfeld tippen oder einen Link aus Apple Music, YouTube oder YouTube Music einfügen („Teilen → Link kopieren“), Treffer anklicken. Danach fasst eine Karte die Angaben zusammen; es bleiben nur Kategorien, Bewertung, Energie und Mitsingen. Strg+Enter speichert, „Speichern & weiterer Song“ (Strg+Umschalt+Enter) hält den Dialog für den nächsten Song offen. Ist ein Song schon in der Bibliothek, sagt der Dialog das schon in der Trefferliste.
 2. Für YouTube den Link zum Video einfügen. Ohne verbundenes Konto öffnet der Knopf „Suchen“ neben dem Feld die passende Suche zum Kopieren; mit verbundenem Konto zeigt er die Treffer direkt im Dialog.
 3. **Playlists → Playlist erzeugen**: Kategorien und Wunschdauer wählen, Vorschlag prüfen, speichern.
-4. **Auswertung** zeigt, wie sich die Bibliothek zusammensetzt. Je vollständiger Kategorien, Bewertung und Energie gepflegt sind, desto treffsicherer wird der Generator.
+4. **Vergleichen** bringt Songs mit gleich vielen Sternen in eine Reihenfolge – für 50 Songs einer Stufe reichen rund 150 Antworten mit den Pfeiltasten, gut zehn Minuten. Die Bewertung darf beim Anlegen leer bleiben; die Stufe schlägt die App nach ein paar Vergleichen vor.
+5. **Auswertung** zeigt, wie sich die Bibliothek zusammensetzt. Je vollständiger Kategorien, Bewertung und Energie gepflegt sind, desto treffsicherer wird der Generator.
 
 ## Streaming-Plattformen: was geht und was nicht
 
@@ -165,10 +167,10 @@ docker-compose.fake-google.yml   Zusatz: Google-Nachbau zum Ausprobieren der You
 backend/                         REST-API: Node.js, Express, TypeScript
   migrations/                    SQL-Dateien für das Datenbankschema
   src/routes/                    Endpunkte
-  src/services/                  Datenzugriff, Genre-Liste, Playlist-Generator, Suche (iTunes, BPM, MusicBrainz), YouTube
+  src/services/                  Datenzugriff, Genre-Liste, Playlist-Generator, Reihenfolge aus Vergleichen, Suche (iTunes, BPM, MusicBrainz), YouTube
   src/testing/                   Google-Nachbau für Tests
 frontend/                        Weboberfläche: React, TypeScript, Vite
-  src/pages/                     Songs, Merkliste, Kategorien, Playlists, Generator, Auswertung, YouTube
+  src/pages/                     Songs, Merkliste, Vergleichen, Kategorien, Playlists, Generator, Auswertung, YouTube
   src/components/                Dialoge, Diagramme, Bausteine
   src/lib/                       Formate, Links, CSV, Filter
   nginx/                         Ausliefern der App und Weiterreichen von /api
@@ -222,7 +224,7 @@ cd frontend
 npm test
 ```
 
-Die Backend-Tests prüfen den Generator, die Eingabeprüfung, die YouTube-Hilfsfunktionen (Titel zerlegen, Treffer bewerten, Playlists abgleichen) und – gegen eine echte PostgreSQL – die ganze API einschließlich Anmeldung und Übertragung gegen den Google-Nachbau. Dafür muss eine Datenbank auf Port 5433 laufen, zum Beispiel die eines Test-Projekts:
+Die Backend-Tests prüfen den Generator, die Reihenfolge aus den Vergleichen samt Wahl der Paare, die Eingabeprüfung, die YouTube-Hilfsfunktionen (Titel zerlegen, Treffer bewerten, Playlists abgleichen) und – gegen eine echte PostgreSQL – die ganze API einschließlich Anmeldung und Übertragung gegen den Google-Nachbau. Dafür muss eine Datenbank auf Port 5433 laufen, zum Beispiel die eines Test-Projekts:
 
 ```bash
 podman compose -p musiktest -f docker-compose.yml -f docker-compose.dev.yml up -d db
@@ -241,6 +243,10 @@ Eine neue Datei in `backend/migrations/` anlegen, zum Beispiel `004_meine_aender
 | `GET /api/health` | Läuft die API, erreicht sie die Datenbank? |
 | `GET /api/config` | Einstellungen für die Oberfläche |
 | `GET`, `POST /api/songs` · `GET`, `PUT`, `DELETE /api/songs/:id` | Songs |
+| `PATCH /api/songs/:id` | Einzelne Angaben ändern, bisher nur die Bewertung (`{ "rating": 1..5 }` oder `null`) |
+| `GET /api/comparisons/ranking` | Reihenfolge aus dem Vergleichen: Platz je Sternstufe, Wert für den Generator, Vorschläge für andere Sterne |
+| `GET /api/comparisons/next?recent=…&skipped=…` | Nächstes Paar zum Vergleichen; `recent` und `skipped` nennen zuletzt gezeigte bzw. übersprungene Paare als `12-34,56-78` (`{ "pair": null }`, wenn es nichts zu vergleichen gibt) |
+| `POST /api/comparisons` · `DELETE /api/comparisons/:id` | Antwort speichern (`{ leftSongId, rightSongId, result }` mit `left`, `right` oder `equal`) bzw. zurücknehmen |
 | `POST /api/songs/release-years` | Geprüfte Erscheinungsjahre übernehmen (`{ changes: [{ songId, releaseYear }] }`) |
 | `GET`, `POST /api/categories` · `PUT`, `DELETE /api/categories/:id` | Kategorien |
 | `GET`, `POST /api/merkliste` · `DELETE /api/merkliste/:id` | Merkliste (vorgemerkte Songs, neueste zuerst) |

@@ -492,6 +492,131 @@ describe('API', { skip: unavailable ?? false }, () => {
     });
   });
 
+  describe('Vergleichen', () => {
+    const compare = (leftSongId: number, rightSongId: number, result: string) =>
+      api('POST', '/api/comparisons', { leftSongId, rightSongId, result });
+
+    async function rankingById(): Promise<Map<number, Json>> {
+      const response = await api('GET', '/api/comparisons/ranking');
+      assert.equal(response.status, 200);
+      return new Map(response.body.songs.map((entry: Json) => [entry.songId, entry]));
+    }
+
+    test('speichert Antworten, rechnet daraus die Reihenfolge und nimmt sie zurück', async () => {
+      const a = await createSong({ title: 'A', artist: 'x', rating: 4 });
+      const b = await createSong({ title: 'B', artist: 'x', rating: 4 });
+      const c = await createSong({ title: 'C', artist: 'x', rating: 4 });
+      const unrated = await createSong({ title: 'D', artist: 'x' });
+
+      const before = await api('GET', '/api/comparisons/ranking');
+      assert.equal(before.body.comparisonCount, 0);
+      assert.equal(before.body.songs.length, 4);
+      const untouched = before.body.songs.find((entry: Json) => entry.songId === a.id);
+      assert.deepEqual(
+        { place: untouched.place, levelSize: untouched.levelSize, rankedRating: untouched.rankedRating, comparisons: untouched.comparisons },
+        { place: null, levelSize: 3, rankedRating: 4, comparisons: 0 },
+      );
+
+      const first = await compare(a.id, b.id, 'left');
+      assert.equal(first.status, 201, JSON.stringify(first.body));
+      assert.deepEqual(
+        { leftSongId: first.body.leftSongId, rightSongId: first.body.rightSongId, result: first.body.result },
+        { leftSongId: a.id, rightSongId: b.id, result: 'left' },
+      );
+      assert.ok(!Number.isNaN(Date.parse(first.body.createdAt)));
+      assert.equal((await compare(b.id, c.id, 'left')).status, 201);
+      const last = await compare(c.id, a.id, 'right');
+
+      const ranking = await rankingById();
+      assert.deepEqual(
+        [a, b, c].map((song) => ranking.get(song.id).place),
+        [1, 2, 3],
+      );
+      assert.ok(ranking.get(a.id).rankedRating > 4 && ranking.get(c.id).rankedRating < 4);
+      assert.equal(ranking.get(a.id).comparisons, 2);
+      assert.equal(ranking.get(unrated.id).rankedRating, null);
+      assert.equal(ranking.get(unrated.id).levelSize, null);
+
+      assert.equal((await api('DELETE', `/api/comparisons/${last.body.id}`)).status, 204);
+      assert.equal((await api('DELETE', `/api/comparisons/${last.body.id}`)).status, 404);
+      assert.equal((await api('GET', '/api/comparisons/ranking')).body.comparisonCount, 2);
+
+      // Gelöschte Songs nehmen ihre Vergleiche mit.
+      assert.equal((await api('DELETE', `/api/songs/${b.id}`)).status, 204);
+      assert.equal((await api('GET', '/api/comparisons/ranking')).body.comparisonCount, 0);
+    });
+
+    test('lehnt unsinnige Vergleiche ab', async () => {
+      const a = await createSong({ title: 'A', artist: 'x', rating: 4 });
+      const b = await createSong({ title: 'B', artist: 'x', rating: 4 });
+
+      const self = await compare(a.id, a.id, 'left');
+      assert.equal(self.status, 400);
+      assert.equal(self.body.fields.rightSongId, 'Ein Song lässt sich nicht mit sich selbst vergleichen.');
+
+      const unknownResult = await compare(a.id, b.id, 'beide');
+      assert.equal(unknownResult.status, 400);
+      assert.equal(unknownResult.body.fields.result, 'Bitte angeben, welchen der beiden Songs du lieber hörst.');
+
+      const missing = await compare(a.id, 999_999, 'left');
+      assert.equal(missing.status, 400);
+      assert.equal(missing.body.error, 'Mindestens einen der beiden Songs gibt es nicht mehr.');
+
+      assert.equal((await api('DELETE', '/api/comparisons/abc')).status, 404);
+      assert.equal((await api('GET', '/api/comparisons/ranking')).body.comparisonCount, 0);
+    });
+
+    test('schlägt das nächste Paar vor, Songs ohne Sterne zuerst', async () => {
+      assert.deepEqual((await api('GET', '/api/comparisons/next')).body, { pair: null });
+
+      const a = await createSong({ title: 'A', artist: 'x', rating: 4 });
+      const b = await createSong({ title: 'B', artist: 'x', rating: 4 });
+      const level = await api('GET', '/api/comparisons/next');
+      assert.equal(level.status, 200);
+      assert.equal(level.body.pair.kind, 'level');
+      assert.deepEqual([level.body.pair.leftSongId, level.body.pair.rightSongId].sort(), [a.id, b.id].sort());
+
+      const fresh = await createSong({ title: 'Neu', artist: 'y' });
+      const unrated = await api('GET', `/api/comparisons/next?recent=${a.id}-${b.id}&skipped=`);
+      assert.equal(unrated.body.pair.kind, 'unrated');
+      assert.ok([unrated.body.pair.leftSongId, unrated.body.pair.rightSongId].includes(fresh.id));
+
+      const broken = await api('GET', '/api/comparisons/next?recent=abc');
+      assert.equal(broken.status, 400);
+      assert.equal(broken.body.fields.recent, 'Paare bitte als „12-34,56-78“ angeben.');
+    });
+
+    test('PATCH /api/songs/:id ändert nur die Bewertung', async () => {
+      const song = await createSong({ title: 'Hurt', artist: 'Johnny Cash', rating: 4, energy: 2, categoryIds: [] });
+
+      const raised = await api('PATCH', `/api/songs/${song.id}`, { rating: 5 });
+      assert.equal(raised.status, 200);
+      assert.equal(raised.body.rating, 5);
+      assert.equal(raised.body.energy, 2);
+      assert.equal(raised.body.title, 'Hurt');
+
+      assert.equal((await api('PATCH', `/api/songs/${song.id}`, { rating: null })).body.rating, null);
+      assert.equal((await api('PATCH', `/api/songs/${song.id}`, { rating: 6 })).status, 400);
+      assert.equal((await api('PATCH', `/api/songs/${song.id}`, { rating: 3, title: 'Anders' })).status, 400);
+      assert.equal((await api('PATCH', `/api/songs/${song.id}`, {})).status, 400);
+      assert.equal((await api('PATCH', '/api/songs/999999', { rating: 3 })).status, 404);
+      assert.equal((await api('GET', `/api/songs/${song.id}`)).body.title, 'Hurt');
+    });
+
+    test('der Generator rechnet innerhalb einer Stufe mit dem Platz', async () => {
+      const stronger = await createSong({ title: 'Stark', artist: 'x', rating: 4 });
+      const weaker = await createSong({ title: 'Schwach', artist: 'y', rating: 4 });
+      for (let i = 0; i < 6; i++) await compare(stronger.id, weaker.id, 'left');
+
+      let strongerFirst = 0;
+      for (let seed = 1; seed <= 60; seed++) {
+        const result = await api('POST', '/api/playlists/generate', { maxSongs: 1, seed });
+        if (result.body.songIds[0] === stronger.id) strongerFirst++;
+      }
+      assert.ok(strongerFirst > 40, `${strongerFirst} von 60`);
+    });
+  });
+
   describe('Kategorien', () => {
     test('listet Kategorien nach Namen sortiert mit Anzahl der Songs', async () => {
       await createSong({ title: 'a', artist: 'x', categoryIds: [CALM, SUMMER] });

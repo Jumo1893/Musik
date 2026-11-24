@@ -9,8 +9,19 @@ import { duplicateFinder, sameSong, type Duplicate } from '../lib/songMatching.t
 import { addGenre, distinctGenres, genreKey } from '../lib/songs.ts';
 import { librarySuggestions, type ScaleHint } from '../lib/suggestions.ts';
 import { LANGUAGES, sameLanguage, suggestLanguage, type LanguageSuggestion } from '../lib/languages.ts';
-import { useById, useCategories, useConfig, useDeleteSong, useGenreIndex, useSaveSong, useSongs, useYoutubeStatus } from '../queries.ts';
-import type { GenreMatch, LookupResult, Song, SongInput } from '../types.ts';
+import { describePlace, describeSuggestion } from '../lib/ranking.ts';
+import {
+  useById,
+  useCategories,
+  useConfig,
+  useDeleteSong,
+  useGenreIndex,
+  useRankingBySong,
+  useSaveSong,
+  useSongs,
+  useYoutubeStatus,
+} from '../queries.ts';
+import type { GenreMatch, LookupResult, Song, SongInput, SongRanking } from '../types.ts';
 import { CategoryFormDialog, suggestCategoryColor } from './CategoryFormDialog.tsx';
 import { GenrePicker } from './GenrePicker.tsx';
 import { ConfirmDialog, Modal } from './Modal.tsx';
@@ -595,6 +606,46 @@ function ScaleHintNote({ hint, labels }: { hint: ScaleHint; labels: readonly str
   );
 }
 
+interface RatingNoteProps {
+  /** Stand aus dem Vergleichen; fehlt bei neuen Songs */
+  ranking: SongRanking | undefined;
+  /** Gespeicherte Sterne; undefined bei einem neuen Song */
+  savedRating: number | null | undefined;
+  /** Sterne im Formular */
+  rating: number | null;
+  onUse: (rating: number) => void;
+}
+
+/**
+ * Unter den Sternen: der Platz aus dem Vergleichen („Platz 7 von 50 mit 4 Sternen“), ein Vorschlag
+ * für andere Sterne zum Übernehmen oder der Hinweis, dass die Bewertung leer bleiben darf.
+ */
+function RatingNote({ ranking, savedRating, rating, onUse }: RatingNoteProps) {
+  // Platz und Vorschlag gelten für die gespeicherten Sterne, nicht für gerade geänderte.
+  const current = ranking !== undefined && rating === savedRating && ranking.rating === savedRating ? ranking : undefined;
+  const suggestion = current?.suggestion ?? null;
+  const suggestionNote = suggestion ? (
+    <span className="rating-suggestion">
+      Beim Vergleichen eher {suggestion.rating} ★ ({describeSuggestion(suggestion, rating)}){' '}
+      <button type="button" className="link-button" onClick={() => onUse(suggestion.rating)}>
+        übernehmen
+      </button>
+    </span>
+  ) : null;
+
+  if (rating === null) {
+    return <p className="field-hint">{suggestionNote ?? 'Kannst du später beim Vergleichen festlegen.'}</p>;
+  }
+  const place = describePlace(current);
+  if (place === null) return null;
+  return (
+    <p className="field-hint">
+      {place}
+      {suggestionNote && <> · {suggestionNote}</>}
+    </p>
+  );
+}
+
 /** Hinweis auf einen Song, den es in der Bibliothek schon gibt. */
 function DuplicateNote({ duplicate, editing, onOpen, onIgnore }: { duplicate: Duplicate; editing: boolean; onOpen: () => void; onIgnore: () => void }) {
   const { song } = duplicate;
@@ -663,6 +714,7 @@ function SongForm({ song, onClose, onOpenSong, initialSearch, onSaved }: SongFor
   const findDuplicate = useMemo(() => duplicateFinder(songs.data ?? [], song?.id ?? null), [songs.data, song]);
   const genreIndex = useGenreIndex();
   const categoriesById = useById(categories.data);
+  const rankings = useRankingBySong();
   // Vorschläge aus ähnlichen Songs der Bibliothek (gleicher Interpret, Untergenre, Hauptgenre und Tempo).
   const suggestions = useMemo(() => {
     const bpm = parseWholeNumber(form.bpm, 20, 400);
@@ -1317,6 +1369,12 @@ function SongForm({ song, onClose, onOpenSong, initialSearch, onSaved }: SongFor
           labels={RATING_LABELS}
           value={form.rating}
           onChange={(value) => set('rating', value)}
+        />
+        <RatingNote
+          ranking={song ? rankings.get(song.id) : undefined}
+          savedRating={song ? song.rating : undefined}
+          rating={form.rating}
+          onUse={(value) => set('rating', value)}
         />
       </div>
       <div className="field span-3">

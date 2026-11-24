@@ -37,6 +37,60 @@ export interface Song {
 /** Was beim Anlegen und Ändern eines Songs gesendet wird. */
 export type SongInput = Omit<Song, 'id' | 'mainGenres' | 'createdAt' | 'updatedAt'>;
 
+/** Antwort beim Vergleichen: den linken lieber, den rechten lieber oder beide gleich gern */
+export type ComparisonResult = 'left' | 'right' | 'equal';
+
+/** Gespeicherter Vergleich zweier Songs */
+export interface Comparison {
+  id: number;
+  leftSongId: number;
+  rightSongId: number;
+  result: ComparisonResult;
+  createdAt: string;
+}
+
+/** Paar, das als Nächstes verglichen werden soll */
+export interface ComparisonPair {
+  leftSongId: number;
+  rightSongId: number;
+  /**
+   * level: zwei Songs mit gleich vielen Sternen; neighbors: einer der stärksten Songs einer Stufe
+   * gegen einen der schwächsten der nächsthöheren; unrated: ein Song ohne Sterne sucht seine Stufe
+   */
+  kind: 'level' | 'neighbors' | 'unrated';
+}
+
+/** Vorschlag für andere Sterne, abgeleitet aus den Vergleichen */
+export interface RatingSuggestion {
+  rating: number;
+  /** Sterne der Gegner, gegen die der Song so abgeschnitten hat; null bei Songs ohne Sterne (Bilanz insgesamt) */
+  againstRating: number | null;
+  won: number;
+  drawn: number;
+  lost: number;
+}
+
+/** Stand eines Songs in der Reihenfolge seiner Sternstufe */
+export interface SongRanking {
+  songId: number;
+  rating: number | null;
+  /** So oft war der Song schon in einem Vergleich */
+  comparisons: number;
+  strength: number;
+  /** Platz in der Stufe, 1 = am liebsten; null ohne Sterne oder solange er nie verglichen wurde */
+  place: number | null;
+  /** So viele Songs haben dieselben Sterne; null ohne Sterne */
+  levelSize: number | null;
+  /** Sterne samt Platz, mit denen der Generator rechnet (bei 4 Sternen 3,55 bis 4,45) */
+  rankedRating: number | null;
+  suggestion: RatingSuggestion | null;
+}
+
+export interface RankingOverview {
+  comparisonCount: number;
+  songs: SongRanking[];
+}
+
 /** Eintrag der Merkliste: ein Song, der später erfasst werden soll. */
 export interface NotedSong {
   id: number;

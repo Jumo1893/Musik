@@ -2,8 +2,16 @@ import { Router } from 'express';
 import pg from 'pg';
 import { withTransaction, type Pool } from '../db.ts';
 import { HttpError, notFound, parseId } from '../errors.ts';
-import { releaseYearChangesSchema, songInputSchema, type SongInput } from '../schemas.ts';
-import { createSong, deleteSong, findSameTrack, getSong, listSongs, updateSong } from '../services/songStore.ts';
+import { releaseYearChangesSchema, songInputSchema, songPatchSchema, type SongInput } from '../schemas.ts';
+import {
+  createSong,
+  deleteSong,
+  findSameTrack,
+  getSong,
+  listSongs,
+  updateSong,
+  updateSongRating,
+} from '../services/songStore.ts';
 
 const SONG = 'Der Song';
 
@@ -71,6 +79,15 @@ export function songsRouter(pool: Pool): Router {
     const id = parseId(req.params.id, SONG);
     const input = songInputSchema.parse(req.body);
     const song = await saveUnlessDuplicate(pool, input, id, () => withTransaction(pool, (client) => updateSong(client, id, input)));
+    if (!song) throw notFound(SONG);
+    res.json(song);
+  });
+
+  // Einzelne Angaben ändern, bisher nur die Bewertung: { rating: 1..5 | null }
+  router.patch('/:id', async (req, res) => {
+    const id = parseId(req.params.id, SONG);
+    const { rating } = songPatchSchema.parse(req.body);
+    const song = await updateSongRating(pool, id, rating);
     if (!song) throw notFound(SONG);
     res.json(song);
   });

@@ -52,6 +52,9 @@ function fromDatabaseError(err: pg.DatabaseError): HttpError | null {
       if (err.constraint === 'playlist_songs_song_id_fkey') {
         return new HttpError(400, 'Mindestens einen der Songs gibt es nicht mehr.');
       }
+      if (err.constraint === 'comparisons_left_song_id_fkey' || err.constraint === 'comparisons_right_song_id_fkey') {
+        return new HttpError(400, 'Mindestens einen der beiden Songs gibt es nicht mehr.');
+      }
       return new HttpError(400, 'Die Eingabe verweist auf einen Eintrag, den es nicht mehr gibt.');
     case '23514': // check_violation
     case '22003': // numeric_value_out_of_range

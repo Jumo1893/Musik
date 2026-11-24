@@ -16,6 +16,11 @@ export interface GeneratorSong {
   energy: number | null;
   singAlong: number | null;
   rating: number | null;
+  /**
+   * Sterne samt Platz in der Stufe aus dem Vergleichen: Der stärkste Song mit 4 Sternen zählt
+   * fast wie 4,5, der schwächste wie 3,5. Fehlt der Wert, zählen die Sterne allein.
+   */
+  rankedRating?: number | null;
   /** Text gilt als explizit; null: unbekannt */
   explicit: boolean | null;
   /** Sprache; null: keine Angabe */
@@ -204,12 +209,14 @@ export function generatePlaylist(songs: readonly GeneratorSong[], criteria: Gene
   const wanted = new Set(criteria.includeCategoryIds);
 
   // Jeden Kandidaten bewerten: Wie viele der gewünschten Kategorien trifft er, wie gut
-  // ist er bewertet (ohne Bewertung = neutral), plus etwas Zufall für Abwechslung.
+  // ist er bewertet (ohne Bewertung = neutral; innerhalb einer Stufe zählt der Platz aus dem
+  // Vergleichen), plus etwas Zufall für Abwechslung.
   const ranked = [...candidates]
     .sort((a, b) => a.id - b.id) // feste Ausgangsreihenfolge, damit derselbe Seed dasselbe Ergebnis liefert
     .map((song) => {
       const categoryFit = wanted.size === 0 ? 0 : countHits(song, wanted) / wanted.size;
-      const ratingFit = song.rating === null ? 0.5 : (song.rating - 1) / 4;
+      const rating = song.rankedRating ?? song.rating;
+      const ratingFit = rating === null ? 0.5 : (rating - 1) / 4;
       const score = categoryFit * WEIGHT_CATEGORY_FIT + ratingFit * WEIGHT_RATING + rng() * WEIGHT_RANDOM;
       return { song, score };
     })

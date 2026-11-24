@@ -6,7 +6,18 @@ import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api } from './api.ts';
 import { GenreIndex } from './lib/genres.ts';
-import type { Category, CategoryInput, NotedSong, Playlist, PlaylistInput, Song, SongInput } from './types.ts';
+import type {
+  Category,
+  CategoryInput,
+  Comparison,
+  ComparisonResult,
+  NotedSong,
+  Playlist,
+  PlaylistInput,
+  Song,
+  SongInput,
+  SongRanking,
+} from './types.ts';
 
 export const queryKeys = {
   songs: ['songs'],
@@ -16,6 +27,7 @@ export const queryKeys = {
   stats: ['stats'],
   config: ['config'],
   merkliste: ['merkliste'],
+  ranking: ['ranking'],
 } as const;
 
 /**
@@ -83,6 +95,43 @@ export function useAddToMerkliste() {
 
 export function useRemoveFromMerkliste() {
   return useChange<number, void>(api.merkliste.remove);
+}
+
+/** Reihenfolge aus dem Vergleichen: Platz jedes Songs in seiner Sternstufe */
+export function useRanking() {
+  return useQuery({ queryKey: queryKeys.ranking, queryFn: api.comparisons.ranking });
+}
+
+/** Stand jedes Songs aus dem Vergleichen nach Song-ID; leer, solange die Reihenfolge lädt. */
+export function useRankingBySong(): Map<number, SongRanking> {
+  const ranking = useRanking();
+  return useMemo(() => new Map((ranking.data?.songs ?? []).map((entry) => [entry.songId, entry])), [ranking.data]);
+}
+
+/**
+ * Speichert eine Antwort beim Vergleichen. Danach ändert sich nur die Reihenfolge; Songs,
+ * Kategorien und Playlists bleiben, wie sie sind, und werden nicht neu geladen.
+ */
+export function useAddComparison() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { leftSongId: number; rightSongId: number; result: ComparisonResult }) => api.comparisons.add(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.ranking }),
+  });
+}
+
+/** Nimmt eine Antwort zurück. */
+export function useRemoveComparison() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (comparison: Comparison) => api.comparisons.remove(comparison.id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.ranking }),
+  });
+}
+
+/** Ändert nur die Sterne eines Songs, etwa um einen Vorschlag aus dem Vergleichen zu übernehmen. */
+export function useSetRating() {
+  return useChange<{ id: number; rating: number | null }, Song>(({ id, rating }) => api.songs.setRating(id, rating));
 }
 
 export function useCategories() {

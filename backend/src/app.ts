@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import type { Pool } from './db.ts';
 import { errorHandler } from './errors.ts';
 import { categoriesRouter } from './routes/categories.ts';
+import { comparisonsRouter } from './routes/comparisons.ts';
 import { genresRouter } from './routes/genres.ts';
 import { jobsRouter } from './routes/jobs.ts';
 import { lookupRouter } from './routes/lookup.ts';
@@ -70,6 +71,7 @@ export function createApp(pool: Pool, options: AppOptions): Express {
   app.use('/api/songs', songsRouter(pool));
   app.use('/api/categories', categoriesRouter(pool));
   app.use('/api/merkliste', merklisteRouter(pool));
+  app.use('/api/comparisons', comparisonsRouter(pool));
   app.use('/api/genres', genresRouter(pool));
   app.use('/api/playlists', playlistsRouter(pool, options.youtube));
   app.use('/api/stats', statsRouter(pool));

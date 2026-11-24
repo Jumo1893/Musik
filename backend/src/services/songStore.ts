@@ -167,6 +167,13 @@ export async function findSameTrack(
   return rows[0] ?? null;
 }
 
+/** Ändert nur die Bewertung. Gibt null zurück, wenn es den Song nicht gibt. */
+export async function updateSongRating(db: Queryable, id: number, rating: number | null): Promise<Song | null> {
+  const result = await db.query('UPDATE songs SET rating = $1, updated_at = now() WHERE id = $2', [rating, id]);
+  if (result.rowCount === 0) return null;
+  return getSong(db, id);
+}
+
 export async function deleteSong(db: Queryable, id: number): Promise<boolean> {
   const result = await db.query('DELETE FROM songs WHERE id = $1', [id]);
   return (result.rowCount ?? 0) > 0;

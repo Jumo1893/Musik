@@ -220,6 +220,24 @@ describe('Auswahl', () => {
     assert.deepEqual(picked.map((s) => s.id), [full.id, half.id]);
   });
 
+  test('bei gleichen Sternen kommt der beim Vergleichen stärkere Song häufiger zum Zug', () => {
+    const strongest = song({ rating: 4, rankedRating: 4.45 });
+    const weakest = song({ rating: 4, rankedRating: 3.55 });
+    let strongerPicked = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const [first] = pick([weakest, strongest], { maxSongs: 1, seed });
+      if (first!.id === strongest.id) strongerPicked++;
+    }
+    // Der Platz verschiebt die Bewertung um fast einen Stern; der Zufall sorgt weiter für Abwechslung.
+    assert.ok(strongerPicked > 130 && strongerPicked < 190, `${strongerPicked} von 200`);
+
+    // Ohne Platz zählen die Sterne allein, wie bisher: Mal gewinnt der eine, mal der andere.
+    const plain = [song({ rating: 4 }), song({ rating: 4 })];
+    const plainResults = new Set<number>();
+    for (let seed = 1; seed <= 20; seed++) plainResults.add(pick(plain, { maxSongs: 1, seed })[0]!.id);
+    assert.equal(plainResults.size, 2);
+  });
+
   test('begrenzt die Anzahl der Songs insgesamt und pro Interpret', () => {
     const songs = [
       ...Array.from({ length: 6 }, () => song({ artist: 'Vielspieler' })),

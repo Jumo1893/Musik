@@ -15,6 +15,9 @@ import type {
   YoutubeSyncJob,
   Category,
   CategoryInput,
+  Comparison,
+  ComparisonPair,
+  ComparisonResult,
   GeneratorCriteria,
   GeneratorResult,
   LibraryJob,
@@ -24,10 +27,16 @@ import type {
   YoutubeLinkMatch,
   Playlist,
   PlaylistInput,
+  RankingOverview,
   Song,
   SongInput,
   Stats,
 } from './types.ts';
+
+/** Paare von Song-IDs für die Adresse: „12-34,56-78“ */
+function pairParam(pairs: ReadonlyArray<readonly [number, number]>): string {
+  return pairs.map(([a, b]) => `${a}-${b}`).join(',');
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -136,6 +145,8 @@ export const api = {
     list: () => request<Song[]>('GET', '/songs'),
     create: (input: SongInput) => request<Song>('POST', '/songs', input),
     update: (id: number, input: SongInput) => request<Song>('PUT', `/songs/${id}`, input),
+    /** Ändert nur die Bewertung (etwa einen Vorschlag aus dem Vergleichen übernehmen). */
+    setRating: (id: number, rating: number | null) => request<Song>('PATCH', `/songs/${id}`, { rating }),
     remove: (id: number) => request<void>('DELETE', `/songs/${id}`),
     /** Übernimmt geprüfte Erscheinungsjahre; sonst ändert sich nichts. */
     applyReleaseYears: (changes: Array<{ songId: number; releaseYear: number }>) =>
@@ -146,6 +157,21 @@ export const api = {
     list: () => request<NotedSong[]>('GET', '/merkliste'),
     add: (text: string) => request<NotedSong>('POST', '/merkliste', { text }),
     remove: (id: number) => request<void>('DELETE', `/merkliste/${id}`),
+  },
+  /** Vergleichen: Welchen von zwei Songs hörst du lieber? */
+  comparisons: {
+    /** Platz jedes Songs in seiner Sternstufe samt Vorschlägen für andere Sterne */
+    ranking: () => request<RankingOverview>('GET', '/comparisons/ranking'),
+    /** Das Paar, das jetzt am meisten bringt; null, wenn es nichts zu vergleichen gibt. */
+    next: (recent: ReadonlyArray<readonly [number, number]>, skipped: ReadonlyArray<readonly [number, number]>) =>
+      request<{ pair: ComparisonPair | null }>(
+        'GET',
+        `/comparisons/next?${new URLSearchParams({ recent: pairParam(recent), skipped: pairParam(skipped) })}`,
+      ),
+    add: (input: { leftSongId: number; rightSongId: number; result: ComparisonResult }) =>
+      request<Comparison>('POST', '/comparisons', input),
+    /** Rückgängig: Der Vergleich zählt nicht mehr. */
+    remove: (id: number) => request<void>('DELETE', `/comparisons/${id}`),
   },
   categories: {
     list: () => request<Category[]>('GET', '/categories'),

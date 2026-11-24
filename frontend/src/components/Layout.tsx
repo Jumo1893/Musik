@@ -1,10 +1,11 @@
-import { Bookmark, ChartColumn, Library, ListMusic, Music, Tags, TvMinimalPlay } from 'lucide-react';
+import { Bookmark, ChartColumn, Library, ListMusic, Music, Scale, Tags, TvMinimalPlay } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 import { useMerkliste } from '../queries.ts';
 
 const NAVIGATION = [
   { to: '/songs', label: 'Songs', icon: Library },
   { to: '/merkliste', label: 'Merkliste', icon: Bookmark },
+  { to: '/vergleichen', label: 'Vergleichen', icon: Scale },
   { to: '/kategorien', label: 'Kategorien', icon: Tags },
   { to: '/playlists', label: 'Playlists', icon: ListMusic },
   { to: '/auswertung', label: 'Auswertung', icon: ChartColumn },

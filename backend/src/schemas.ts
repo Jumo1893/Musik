@@ -136,6 +136,58 @@ export const songInputSchema = z.object({
 });
 export type SongInput = z.infer<typeof songInputSchema>;
 
+/**
+ * Einzelne Angaben eines Songs ändern, ohne alle zu schicken. Bisher nur die Bewertung (etwa beim
+ * Übernehmen eines Vorschlags aus dem Vergleichen); andere Felder lehnt die API ab.
+ */
+export const songPatchSchema = z.strictObject({
+  rating: z
+    .number({ error: 'Bitte eine Bewertung von 1 bis 5 angeben oder null.' })
+    .int()
+    .min(1)
+    .max(5)
+    .nullable(),
+});
+
+export const COMPARISON_RESULTS = ['left', 'right', 'equal'] as const;
+
+/** Antwort auf „Welchen hörst du lieber?“ */
+export const comparisonInputSchema = z
+  .object({
+    leftSongId: idSchema,
+    rightSongId: idSchema,
+    result: z.enum(COMPARISON_RESULTS, { error: 'Bitte angeben, welchen der beiden Songs du lieber hörst.' }),
+  })
+  .refine((input) => input.leftSongId !== input.rightSongId, {
+    message: 'Ein Song lässt sich nicht mit sich selbst vergleichen.',
+    path: ['rightSongId'],
+  });
+export type ComparisonInput = z.infer<typeof comparisonInputSchema>;
+
+/** Höchstens so viele zuletzt gezeigte bzw. übersprungene Paare werden berücksichtigt. */
+const MAX_PAIRS = 200;
+
+/** Paare von Song-IDs als „12-34,56-78“ (Abfrageparameter) */
+const songPairList = z
+  .string()
+  .trim()
+  .max(10 * MAX_PAIRS * 2, 'Zu viele Paare.')
+  .regex(/^(\d{1,9}-\d{1,9}(,\d{1,9}-\d{1,9})*)?$/, 'Paare bitte als „12-34,56-78“ angeben.')
+  .optional()
+  .transform((value) =>
+    (value ? value.split(',') : []).slice(-MAX_PAIRS).map((pair) => {
+      const [a, b] = pair.split('-').map(Number);
+      return [a!, b!] as const;
+    }),
+  );
+
+/** Welches Paar als Nächstes? recent: zuletzt gezeigte Paare dieser Runde, das jüngste zuletzt. */
+export const nextPairQuerySchema = z.object({
+  recent: songPairList,
+  /** In dieser Runde übersprungene Paare („kenne ich zu wenig“) */
+  skipped: songPairList,
+});
+
 /** Eintrag der Merkliste: freier Text („Interpret – Titel“) oder ein Link. */
 export const notedSongInputSchema = z.object({
   text: requiredText(2000, 'Bitte etwas eintragen: Interpret und Titel oder einen Link.'),

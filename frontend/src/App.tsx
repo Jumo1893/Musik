@@ -2,6 +2,7 @@ import { Link, Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout.tsx';
 import { EmptyState } from './components/ui.tsx';
 import { CategoriesPage } from './pages/CategoriesPage.tsx';
+import { ComparePage } from './pages/ComparePage.tsx';
 import { GeneratorPage } from './pages/GeneratorPage.tsx';
 import { MerklistePage } from './pages/MerklistePage.tsx';
 import { PlaylistPage } from './pages/PlaylistPage.tsx';
@@ -28,6 +29,7 @@ export function App() {
         <Route path="songs" element={<SongsPage />} />
         <Route path="songs/erscheinungsjahre" element={<ReleaseYearsPage />} />
         <Route path="merkliste" element={<MerklistePage />} />
+        <Route path="vergleichen" element={<ComparePage />} />
         <Route path="kategorien" element={<CategoriesPage />} />
         <Route path="playlists" element={<PlaylistsPage />} />
         <Route path="playlists/neu" element={<GeneratorPage />} />
