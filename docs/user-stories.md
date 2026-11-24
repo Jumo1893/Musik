@@ -1,6 +1,6 @@
 # Ideen als User Stories
 
-Stand 24.11.2026 · Grundlage: Branch `feature/vergleichen` (Datenbank bis Migration 012 „Vergleiche“) · Umgesetzt und deshalb entfernt: A1–A7, A9, A13, A15 und A16 (je ein Commit, inzwischen in `main`) sowie E3 (Branch `feature/vergleichen`). Dabei neu entstanden: A18–A21, B6 und C9, siehe auch [Prüfungen vom 21.11.2026](#prüfungen-vom-21112026), und aus E3 die Fünferrunde E12, siehe [Prüfungen vom 24.11.2026](#prüfungen-vom-24112026). Neu am 23.11.2026: Block E „Bewerten und Einordnen“ aus dem [Befund vom 23.11.2026](#befund-vom-23112026).
+Stand 24.11.2026 · Grundlage: Branch `feature/stimmungsfeld` (Datenbank bis Migration 013 „Stimmung“, baut auf `feature/vergleichen` auf) · Umgesetzt und deshalb entfernt: A1–A7, A9, A13, A15 und A16 (je ein Commit, inzwischen in `main`) sowie E3 (Branch `feature/vergleichen`) und E6 (Branch `feature/stimmungsfeld`). Dabei neu entstanden: A18–A21, B6 und C9, siehe auch [Prüfungen vom 21.11.2026](#prüfungen-vom-21112026), aus E3 die Fünferrunde E12, siehe [Prüfungen vom 24.11.2026](#prüfungen-vom-24112026); was E6 aufgeworfen hat, steht dort und bei E7, B1, B3 und E10. Neu am 23.11.2026: Block E „Bewerten und Einordnen“ aus dem [Befund vom 23.11.2026](#befund-vom-23112026).
 
 Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinzufügen**. Jede Story hat eine Priorität (hoch / mittel / niedrig) und eine grobe Größe:
 
@@ -52,7 +52,6 @@ Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinz
 | E2 | Sternstufen als Verhalten, mit Beispielsongs | hoch | S |
 | E4 | Pause für abgenutzte Songs | mittel | S |
 | E5 | Nachbewerten: Bewertungen aktuell halten | mittel | M |
-| E6 | Stimmung als Skala im Stimmungsfeld (Entscheidung offen) | hoch | M–L |
 | E7 | Stimmung vorschätzen, Stimmungs-Kategorien ablösen | hoch | M |
 | E8 | Merkmale: höchstens drei, mit klarer Bedeutung | mittel | M |
 | E9 | Anlässe als Regel oder handverlesene Liste | mittel | M |
@@ -62,19 +61,20 @@ Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinz
 
 ## Empfohlene Reihenfolge
 
-1. **Vor dem nächsten Update der echten App:** D1 (Sicherung). Live läuft Migration 009; mit `main` kommen 010 und 011 dazu, mit E3 die 012 (alle drei auf einer Kopie der Bibliothek getestet).
+1. **Vor dem nächsten Update der echten App:** D1 (Sicherung). Live läuft Migration 009; mit `main` kommen 010 und 011 dazu, mit E3 die 012 und mit E6 die 013 (alle auf einer Kopie der Bibliothek getestet).
 2. **Schnelle Gewinne:** B2, C1, B6 und A21, dazu E1 und E2. Klein, sofort spürbar; A21 füllt die neuen Angaben aus A15 für alle vorhandenen Songs, E1 hält Songs mit vielen Kategorien aus fast jeder Playlist heraus, E2 macht die Sterne eindeutiger.
 3. **Bibliothek vollständig machen:** B1 (Mitsingen und Sprache fehlen allen bisherigen Songs). Dieselben Karten nutzen später E5 und E7.
-4. **Einordnen neu aufstellen:** Nach der Entscheidung zu E6 erst E6 und E7, dann E8 (mit D3) und E9 (nach C1); E10 und E11 runden ab.
+4. **Einordnen neu aufstellen:** Als Nächstes E7: Das Stimmungsfeld (E6) ist da, aber noch kein Song hat eine Stimmung, und die Stimmungs-Kategorien sollen abgelöst werden. Danach E8 (mit D3) und E9 (nach C1); E10 und E11 runden ab.
 5. **Bewertung über die Zeit:** E4 und E5 (E3 ist umgesetzt); E12, wenn das Vergleichen zu lange dauert.
 6. Danach nach Lust und Laune: A10 mit A17, A11, A8, B3/B4, C2 bis C5.
-7. **Entscheidungen offen:** A18 (inoffizielle Schnittstelle von YouTube Music) und E6 (Stimmungsfeld statt Stimmungs-Kategorien).
+7. **Entscheidung offen:** A18 (inoffizielle Schnittstelle von YouTube Music). Zu E6 entschieden am 24.11.2026: Die Skala löst die Stimmungs-Kategorien ab (mit E7).
 
 ## Für alle Stories
 
 - **Online-Dienste:** Wie bei Tempo und Genres wird nur ein Treffer übernommen, bei dem Titel und Interpret passen (Regeln in `backend/src/services/songMatching.ts`, für Dubletten gespiegelt in `frontend/src/lib/songMatching.ts`), und nur in leere Felder. Selbst eingetragene Werte bleiben. Jeder neue Dienst kommt in den README-Abschnitt „Was nach außen geht“. Fällt ein Dienst aus, funktioniert alles andere weiter.
-- **Datenbank:** Neue Spalten oder Tabellen kommen als neue Migration; die nächste freie Nummer ist 013.
+- **Datenbank:** Neue Spalten oder Tabellen kommen als neue Migration; die nächste freie Nummer ist 014.
 - **Platz innerhalb einer Stufe:** Seit E3 liefert `GET /api/comparisons/ranking` für jeden Song Platz, Größe der Stufe, die Sterne samt Platz (`rankedRating`, wie der Generator rechnet) und Vorschläge für andere Sterne; in der Oberfläche hält ihn `useRankingBySong`.
+- **Stimmungsfeld:** Seit E6 hat jeder Song eine Stimmung (`mood`, 1 düster bis 5 euphorisch, darf fehlen). Die neun Bereiche („fröhlich“: Stimmung 4–5 bei Energie 3 …) stehen mit Namen und Grenzen nur in `frontend/src/lib/moodField.ts` (`MOOD_REGIONS`, `regionOf`, `regionCriteria`, `regionOfCriteria`). Das Feld im Song-Dialog ist `MoodField`, das Wärmefeld der Auswertung `HeatGrid` in `charts.tsx`; beide lassen sich wiederverwenden.
 - **Navigation:** Mit „Vergleichen“ hat sie sieben Punkte; auf schmalen Handys weicht dafür schon das Logo. Ein achter Punkt passt dort nicht mehr, neue Seiten wie das Nachbewerten (E5) besser von vorhandenen Seiten aus öffnen.
 - **Aufträge über die ganze Bibliothek:** `LibraryJobs` mit `/api/jobs` (seit A5 und A7) übernimmt Fortschritt, Anhalten und die Fundliste; die Oberfläche hält `useLibraryJob`. Für A10, A14 und A21 wiederverwenden.
 - **Tests:** API-Tests laufen nur gegen die Test-Datenbank des getrennten Stacks (`-p musiktest`, Port 5433), nie gegen die echte Bibliothek auf Port 8090.
@@ -298,12 +298,12 @@ Priorität hoch · Größe M
 
 > Als Nutzer möchte ich fehlende Angaben in einem Rutsch nachtragen, Song für Song und mit der Tastatur, damit meine Bibliothek schnell vollständig ist und der Generator besser trifft.
 
-**Heute:** Allen Songs aus der Zeit vor dem Mitsingen-Feld fehlt diese Angabe; aus YouTube übernommene Songs haben weder Bewertung noch Energie. Nachtragen heißt für jeden Song: Dialog öffnen, nach unten scrollen, klicken, speichern, schließen.
+**Heute:** Allen Songs aus der Zeit vor dem Mitsingen-Feld fehlt diese Angabe, seit E6 allen Songs auch die Stimmung; aus YouTube übernommene Songs haben weder Bewertung noch Energie. Nachtragen heißt für jeden Song: Dialog öffnen, nach unten scrollen, klicken, speichern, schließen.
 
 **Akzeptanzkriterien**
 
 1. Einstieg über „Nachpflegen“ auf der Songliste, über jede Zeile von „Vollständigkeit der Angaben“ in der Auswertung („Mitsingen nachpflegen – 183 Songs“) und nach einem Sammelimport (A10).
-2. Vorab wählt man, was ergänzt werden soll (Mitsingen, Energie, Bewertung, Sprache, Kategorien; mehrere möglich) und für welche Songs: alle, denen eine dieser Angaben fehlt, oder die aktuelle Auswahl der Songliste.
+2. Vorab wählt man, was ergänzt werden soll (Mitsingen, Stimmung, Energie, Bewertung, Sprache, Kategorien; mehrere möglich) und für welche Songs: alle, denen eine dieser Angaben fehlt, oder die aktuelle Auswahl der Songliste.
 3. Für jeden Song gibt es eine Karte: großes Cover, Titel, Interpret, Jahr, Genres, Tempo, vorhandene Kategorien und Reinhören direkt in der Karte (`PreviewButton` und `YoutubeEmbed` aus A9).
 4. Tastatur: **1–5** setzt die aktive Skala, **Tab** wechselt zur nächsten, **Enter** speichert und geht weiter, **→** überspringt, **←** geht zurück, **Esc** beendet.
 5. Jede Karte wird sofort gespeichert; wer abbricht, verliert nichts.
@@ -313,8 +313,8 @@ Priorität hoch · Größe M
 
 **Hinweise zur Umsetzung**
 
-- Ein `PATCH /api/songs/:id`, das nur die geänderten Felder schreibt, ist hier sicherer als das vollständige `PUT`: Es überschreibt nichts, wenn im Hintergrund gerade Tempo oder Genres nachgetragen werden. Seit E3 gibt es ihn, bisher nur für die Bewertung (`songPatchSchema`); B1 erweitert ihn um Energie, Mitsingen, Sprache und Kategorien.
-- Mit E6 kommt die Stimmung als weitere Skala dazu. E5 (Nachbewerten) und E7 (Stimmung bestätigen) nutzen dieselben Karten.
+- Ein `PATCH /api/songs/:id`, das nur die geänderten Felder schreibt, ist hier sicherer als das vollständige `PUT`: Es überschreibt nichts, wenn im Hintergrund gerade Tempo oder Genres nachgetragen werden. Seit E3 gibt es ihn, bisher nur für die Bewertung (`songPatchSchema`); B1 erweitert ihn um Energie, Stimmung, Mitsingen, Sprache und Kategorien.
+- Für Stimmung und Energie gehört das Stimmungsfeld auf die Karte (`MoodField` aus E6, setzt beides mit einem Klick). Seine Pfeiltasten und Enter wirken, solange es den Fokus hat; die Tasten der Karte (1–5, Tab, Enter, Pfeile) müssen das berücksichtigen. E5 (Nachbewerten) und E7 (Stimmung bestätigen) nutzen dieselben Karten.
 
 ### B2 · Kategorie „Mitsingen“ in die neue Skala überführen
 
@@ -342,16 +342,16 @@ Priorität mittel · Größe M
 
 > Als Nutzer möchte ich die Songliste nach allen gepflegten Angaben filtern und sortieren, damit ich gezielt Songs finde („alle Rocksongs der 90er mit 5 Sternen“) und Lücken sehe.
 
-**Heute:** Es gibt die Freitextsuche, Kategorien, „ohne Kategorie“, die Sprache (seit A16, auch „ohne Angabe“) und acht Sortierungen. Energie, Mitsingen, Tempo und Genres sind in der Liste weder zu sehen noch zu filtern.
+**Heute:** Es gibt die Freitextsuche, Kategorien, „ohne Kategorie“, die Sprache (seit A16, auch „ohne Angabe“) und acht Sortierungen. Energie, Stimmung, Mitsingen, Tempo und Genres sind in der Liste weder zu sehen noch zu filtern.
 
 **Akzeptanzkriterien**
 
-1. Ein aufklappbarer Bereich „Weitere Filter“ bietet: Genre (Haupt- und Untergenres wie im Generator), Mindestbewertung, Energie von–bis, Mitsingen von–bis, Jahr bzw. Jahrzehnt, Tempo von–bis, Link vorhanden oder fehlt je Plattform und „Angabe fehlt“ (Bewertung, Energie, Mitsingen, Genre, Dauer, Jahr).
+1. Ein aufklappbarer Bereich „Weitere Filter“ bietet: Genre (Haupt- und Untergenres wie im Generator), Mindestbewertung, Energie von–bis, Stimmung von–bis (auch per Bereich wie im Generator), Mitsingen von–bis, Jahr bzw. Jahrzehnt, Tempo von–bis, Link vorhanden oder fehlt je Plattform und „Angabe fehlt“ (Bewertung, Energie, Stimmung, Mitsingen, Genre, Dauer, Jahr).
 2. Aktive Filter stehen als entfernbare Chips über der Liste; „Filter zurücksetzen“ leert alle.
 3. Alle Filter stehen in der Adresse (wie heute `?kategorie=`), damit Zurück-Taste, Lesezeichen und Links aus der Auswertung (D4) funktionieren.
-4. Neue Sortierungen: Energie, Mitsingen, Tempo, zuletzt bearbeitet.
-5. Über „Spalten“ lassen sich Energie, Mitsingen, Tempo, Jahr und Genres einblenden; der Browser merkt sich die Wahl.
-6. Bewertung, Energie und Mitsingen lassen sich in diesen Spalten direkt anklicken und ändern, ohne den Dialog zu öffnen.
+4. Neue Sortierungen: Energie, Stimmung, Mitsingen, Tempo, zuletzt bearbeitet.
+5. Über „Spalten“ lassen sich Energie, Stimmung, Mitsingen, Tempo, Jahr und Genres einblenden; der Browser merkt sich die Wahl.
+6. Bewertung, Energie, Stimmung und Mitsingen lassen sich in diesen Spalten direkt anklicken und ändern, ohne den Dialog zu öffnen.
 7. „Als Playlist speichern“ legt aus der gefilterten Liste eine Playlist an, in der angezeigten Reihenfolge.
 
 ### B4 · Mehrere Songs auf einmal bearbeiten
@@ -404,7 +404,7 @@ Priorität mittel · Größe S
 - Die anderen Schreibweisen stehen in `genre_aliases` (Migration 006); Änderungen kommen als neue Migration. Die Auswahl steckt in `chooseGenres` in `genreLookup.ts`.
 - Woher „Klassik“ bei „Folsom Prison Blues“ kommt, ist noch offen (vermutlich ein Tag wie „classic“ oder „classical“).
 - Bereits übernommene Genres ändert das nicht; dafür eignet sich B4 (mehrere Songs auf einmal bearbeiten).
-- Die aussortierten Stimmungs-Tags müssen nicht verloren gehen: E6 kann sie als Vorschlag für die Stimmung nutzen.
+- Die aussortierten Stimmungs-Tags müssen nicht verloren gehen: E7 kann sie als weitere Quelle für den Startwert der Stimmung nutzen (seit E6 eine Skala).
 
 ---
 
@@ -480,7 +480,7 @@ Priorität mittel · Größe M
 
 **Hinweise zur Umsetzung**
 
-- Mit E6 wird der Abstand im Stimmungsfeld das stärkste Maß für Ähnlichkeit; die Rangfolge ähnlicher Songs aus E10 lässt sich wiederverwenden.
+- Seit E6 ist der Abstand im Stimmungsfeld das stärkste Maß für Ähnlichkeit, sobald die Songs eingeordnet sind (E7); zur Vorbelegung passt dann „Stimmung ±1“ neben „Energie ±1“. Die Rangfolge ähnlicher Songs aus E10 lässt sich wiederverwenden.
 
 ### C5 · Playlist per Ziehen umsortieren
 
@@ -599,7 +599,7 @@ Priorität mittel · Größe M
 **Hinweise zur Umsetzung**
 
 - Migration: `categories.group_name` und `categories.position`.
-- E8 geht weiter: Dort werden die Gruppen zu Arten (Merkmal, Anlass) mit eigenen Regeln, und die Stimmungen wandern mit E6 und E7 in eine Skala. Für sich allein lohnt D2 nur, wenn Block E nicht kommt.
+- E8 geht weiter: Dort werden die Gruppen zu Arten (Merkmal, Anlass) mit eigenen Regeln, und die Stimmungen wandern mit E7 in die Skala aus E6. Für sich allein lohnt D2 nur, wenn Block E nicht kommt.
 
 ### D3 · Kategorien zusammenführen
 
@@ -663,7 +663,7 @@ Priorität niedrig · Größe S
 Grundlage ist der [Befund vom 23.11.2026](#befund-vom-23112026): Mehr als die Hälfte der Songs hat 4 Sterne, ein Song trägt im Schnitt sechs Kategorien, die häufigsten hängen an zwei Dritteln der neuen Songs, und Lieblingssongs tragen die meisten. Dadurch unterscheiden sich Songs kaum, und Songs mit vielen Kategorien landen in fast jeder Playlist. Die Stories folgen drei Gedanken:
 
 - **Vergleichen statt absolut urteilen:** Beispielsongs an den Skalen, ähnliche Songs im Dialog, ein eigener Modus zum Vergleichen (seit E3 auf der Seite „Vergleichen“, Ausbau in E12).
-- **Skalen für Abstufungen, Kategorien nur für Klares:** Die Stimmung wird eine Skala wie die Energie; übrig bleiben wenige Merkmale und die Anlässe.
+- **Skalen für Abstufungen, Kategorien nur für Klares:** Die Stimmung ist seit E6 eine Skala wie die Energie, eingeordnet im Stimmungsfeld; mit E7 löst sie die Stimmungs-Kategorien ab. Übrig bleiben wenige Merkmale und die Anlässe.
 - **Bewertungen altern:** Abgenutzte Songs pausieren, Bewertungen werden nach einer Weile noch einmal bestätigt.
 
 ### E1 · Generator: Songs mit vielen Kategorien nicht bevorzugen
@@ -686,7 +686,7 @@ Priorität hoch · Größe S
 
 - Formel: `hits / (wanted.size + song.categoryIds.length - hits)` (Jaccard). Wirkt sie zu streng, ist „Trefferanteil × √(Treffer / Kategorien des Songs)“ die mildere Alternative; mit Tests in `generator.test.ts` entscheiden.
 - Der Kommentar zu den Gewichten (der Zufall ist kleiner als der Abstand zwischen „eine von zwei“ und „zwei von zwei“) gilt danach nicht mehr in jedem Fall; die Gewichte prüfen.
-- E1 hilft sofort mit den vorhandenen Daten. Mit E6 bis E8 tragen Songs ohnehin weniger Kategorien.
+- E1 hilft sofort mit den vorhandenen Daten. Mit E7 und E8 tragen Songs ohnehin weniger Kategorien.
 
 ### E2 · Sternstufen als Verhalten, mit Beispielsongs
 
@@ -754,45 +754,13 @@ Priorität mittel · Größe M
 - Die Reihenfolge aus dem Vergleichen bleibt beim Bestätigen unberührt; ändern sich die Sterne, zählt der Song ab dann in der neuen Stufe.
 - Ausbaustufe: Verlauf jeder Bewertung und in der Auswertung „Wie sich dein Geschmack verändert hat“.
 
-### E6 · Stimmung als Skala, eingeordnet im Stimmungsfeld
-
-Priorität hoch · Größe M–L · **Entscheidung offen**
-
-> Als Nutzer möchte ich die Stimmung eines Songs mit einem Klick neben ähnlichen Songs einordnen, statt mehrere ähnliche Kategorien anzukreuzen, damit ähnliche Songs ähnlich eingeordnet sind und sich Playlists nach Stimmung genau zusammenstellen lassen.
-
-**Heute:** Die Stimmung steckt in Kategorien wie „fröhlich“, „melancholisch“, „entspannt“ oder „aufpushend“. Jede kennt nur Ja oder Nein: „fröhlich“ hängt an 67 % der Songs vom 21.11.2026, 7 Songs sind „fröhlich“ und „melancholisch“ zugleich, und die meisten Kategorien reichen über die ganze Energie-Spanne.
-
-**Vorher entscheiden:** Löst die Skala die Stimmungs-Kategorien ab (Vorschlag, siehe E7), oder kommt sie nur dazu?
-
-**Akzeptanzkriterien**
-
-1. Neue Skala „Stimmung“ von 1 bis 5: „düster“, „melancholisch“, „gemischt“, „heiter“, „euphorisch“. Keine Angabe ist erlaubt.
-2. Der Song-Dialog zeigt ein Feld aus 5 × 5 Kästchen: nach rechts heiterer, nach oben mehr Energie. Ein Klick setzt Stimmung und Energie zugleich; Pfeiltasten und Enter gehen auch. Für Screenreader bleiben beide Skalen einzeln bedienbar.
-3. Im Feld liegen die schon eingeordneten Songs, je Kästchen bis zu drei kleine Cover und „+4“; zeigt man darauf, erscheint die Liste. So setzt man einen neuen Song neben ähnliche.
-4. Die Bereiche des Feldes tragen Namen, die der Dialog beim Zeigen nennt:
-
-   | Energie ↓ · Stimmung → | düster (1–2) | gemischt (3) | heiter (4–5) |
-   |---|---|---|---|
-   | hoch (4–5) | wütend | aufpushend | euphorisch |
-   | mittel (3) | melancholisch | bittersüß | fröhlich |
-   | niedrig (1–2) | traurig | nachdenklich | entspannt |
-
-5. Generator: Filter „Stimmung von–bis“ wie bei der Energie, dazu die Bereiche als Schnellwahl („fröhlich“ setzt Stimmung 4–5 und Energie 3; beides lässt sich danach weiten). Die Beschreibung der Kriterien nennt die Stimmung; gespeicherte Kriterien ohne Stimmung gelten weiter.
-6. Die Vorschläge aus ähnlichen Songs (A6) nennen auch die übliche Stimmung („ähnliche Songs: meist heiter“).
-7. Die Auswertung zeigt das Feld als Verteilung der Bibliothek (Songs je Kästchen) und „Mit Stimmungs-Angabe“ unter „Vollständigkeit der Angaben“.
-
-**Hinweise zur Umsetzung**
-
-- Migration: `songs.mood smallint CHECK (mood BETWEEN 1 AND 5)` wie Energie und Mitsingen; im Generator `moodMin` und `moodMax` analog zur Energie (`SCALE_FILTERS`, `buildFilter`, `describeCriteria`).
-- Vorbild ist das in der Musikpsychologie gängige Modell aus Valenz (Stimmung) und Erregung (Energie); Spotify beschrieb Songs mit denselben beiden Werten („valence“ und „energy“).
-- Optional als Vorschlag für die Stimmung: Stimmungs-Tags von MusicBrainz wie „sad“, „happy“ oder „chill“, die B6 aus den Genres heraushält.
-- B1 bekommt die Stimmung als weitere Skala. C4 (Playlist von einem Song aus) kann den Abstand im Feld als Ähnlichkeit nutzen.
-
 ### E7 · Stimmung vorschätzen, Stimmungs-Kategorien ablösen
 
-Priorität hoch · Größe M (setzt E6 voraus)
+Priorität hoch · Größe M · E6 ist umgesetzt; entschieden am 24.11.2026: Die Skala löst die Stimmungs-Kategorien ab.
 
 > Als Nutzer möchte ich meine vorhandenen Songs nicht von vorn einordnen, sondern eine Schätzung aus meinen bisherigen Kategorien bestätigen, damit der Umstieg aufs Stimmungsfeld schnell geht und nichts von meiner Einordnung verloren geht.
+
+**Heute:** Seit E6 gibt es die Skala „Stimmung“ und das Stimmungsfeld, aber nach dem Update hat noch kein Song eine Stimmung (in der Kopie vom 24.11.2026: 0 von 92). Bis dahin bleibt das Feld leer, und ein Stimmungsfilter im Generator lässt alle Songs außen vor (der Hinweis darunter nennt die Zahl).
 
 **Akzeptanzkriterien**
 
@@ -806,7 +774,9 @@ Priorität hoch · Größe M (setzt E6 voraus)
 
 - Wie B2 bewusst als Aktion in der App statt als Migration: Kategorien können umbenannt sein, und bestätigen soll der Nutzer.
 - Bis zum Löschen bleiben die alten Kategorien wirksam; der Generator kann beides zugleich.
-- Bereichsnamen und Zuordnung an einer Stelle halten, damit E6 (Schnellwahl) und E7 dieselben Begriffe nutzen.
+- Die Bereiche samt Namen stehen seit E6 in `frontend/src/lib/moodField.ts`; die Zuordnung der Kategorien zu Startwerten gehört dazu. Das große Feld zum Ziehen kann auf `MoodField` aufbauen, die Umstellung gespeicherter Generator-Kriterien auf `regionCriteria`.
+- Solange die Kategorien bestehen, heißen sechs Bereiche wie Kategorien („fröhlich“, „melancholisch“, „entspannt“, „aufpushend“, „wütend“, „nachdenklich“). Im Generator stehen die Bereiche deshalb unter „Stimmung“, die Kategorien oben; nach dem Löschen ist die Doppelung weg.
+- Optional als weitere Quelle für den Startwert: Stimmungs-Tags von MusicBrainz wie „sad“, „happy“ oder „chill“, die B6 aus den Genres heraushält.
 
 ### E8 · Merkmale: höchstens drei, mit klarer Bedeutung
 
@@ -864,7 +834,7 @@ Priorität mittel · Größe S–M
 
 **Akzeptanzkriterien**
 
-1. Unter den Skalen stehen die drei ähnlichsten Songs als kleine Karten: Cover, Titel, Sterne, Energie, Stimmung (E6), Mitsingen und Merkmale, dazu der Grund („gleicher Interpret“, „Cloud Rap, ähnliches Tempo“).
+1. Unter den Skalen stehen die drei ähnlichsten Songs als kleine Karten: Cover, Titel, Sterne, Energie, Stimmung, Mitsingen und Merkmale, dazu der Grund („gleicher Interpret“, „Cloud Rap, ähnliches Tempo“).
 2. Höchstens zwei der drei stammen vom selben Interpreten.
 3. „Wie diesen einordnen“ übernimmt Energie, Stimmung, Mitsingen und Merkmale in leere Felder, nie die Sterne. Danach passt man an.
 4. Sobald Energie und Stimmung gesetzt sind, zählt auch der Abstand im Stimmungsfeld zur Ähnlichkeit.
@@ -873,6 +843,7 @@ Priorität mittel · Größe S–M
 
 - `similarGroups` in `frontend/src/lib/suggestions.ts` liefert die Kandidaten schon; nötig ist eine Rangfolge einzelner Songs statt nur der Mehrheiten.
 - Die Mehrheitshinweise aus A6 können bleiben oder in den Karten aufgehen.
+- Im Stimmungsfeld (seit E6) lassen sich die Kästchen der ähnlichsten Songs hervorheben, etwa mit einem Rahmen; dann sieht man beim Einordnen direkt, wo ähnliche Songs liegen.
 
 ### E11 · Kategorien prüfen und Auffälligkeiten zeigen
 
@@ -895,7 +866,7 @@ Priorität mittel · Größe M
 **Hinweise zur Umsetzung**
 
 - Die Paare berechnet die Auswertung schon („Häufige Kombinationen“). Für „fast immer zusammen“ zählt der Anteil (gemeinsame Songs geteilt durch alle Songs mit einer der beiden), nicht die bloße Zahl.
-- Welche Paare Gegensätze sind und welche Kategorie zu welcher Energie passt, ist bis E6 und E7 eine feste Liste nach Namen; danach erledigt das Stimmungsfeld das meiste.
+- Welche Paare Gegensätze sind und welche Kategorie zu welcher Energie passt, ist bis E7 eine feste Liste nach Namen; danach erledigt das Stimmungsfeld (seit E6) das meiste.
 - „Passt so“ braucht eine kleine Tabelle; die Links zu den Songs brauchen die Filter aus B3 (wie D4).
 
 ### E12 · Fünferrunde: fünf Songs einer Stufe auf einmal ordnen
@@ -938,9 +909,9 @@ Auswertung der echten Bibliothek (92 Songs, nur lesend) als Grundlage für Block
 | Verteilung der Sterne | 2 Sterne: 7 Songs, 3: 27, 4: 50 (54 %), 5: 8; 1 Stern nie | E2, E3 (umgesetzt) |
 | Maßstab über die Zeit | 13.11. (18 Songs): im Schnitt 3,1 Sterne und 2,2 Kategorien; 21.11. (73 Songs): 3,8 Sterne und 6,9 Kategorien | E2, E5 |
 | Kategorien je Song | im Schnitt 6,0; bei 2 Sternen 2,7, bei 5 Sternen 9,6; „I Will Survive“ trägt 15, darunter Party, Sport, Fokus, entspannt und gemütlich | E1, E8 |
-| Verbreitung (Songs vom 21.11.) | „Mitsingen“ 75 %, „fröhlich“ 67 %, „groovy“ 62 %, „verträumt“ 58 % | E6, E8 |
-| Energie je Kategorie | Die meisten großen Kategorien reichen von Energie 2 bis 5; Energie 1 kommt nicht vor | E6 |
-| Widersprüche | 7 Songs „fröhlich“ und „melancholisch“, 2 „entspannt“ und „aufpushend“, 5 „Party“-Songs mit Energie 3 | E6, E11 |
+| Verbreitung (Songs vom 21.11.) | „Mitsingen“ 75 %, „fröhlich“ 67 %, „groovy“ 62 %, „verträumt“ 58 % | E6 (umgesetzt), E8 |
+| Energie je Kategorie | Die meisten großen Kategorien reichen von Energie 2 bis 5; Energie 1 kommt nicht vor | E6 (umgesetzt) |
+| Widersprüche | 7 Songs „fröhlich“ und „melancholisch“, 2 „entspannt“ und „aufpushend“, 5 „Party“-Songs mit Energie 3 | E6 (umgesetzt), E11 |
 | Doppelungen | „Roadtrip“ und „Ski“ teilen sich 14 von 15 Songs; „wütend“ und „agressiv“; Kategorie und Skala „Mitsingen“ widersprechen sich bei 16 Songs | B2, D3, E9 |
 | Interpreten | 15 Songs von DAT ADAM, meist mit denselben Kategorien | E10 |
 | Später geändert | 2 von 92 Songs wurden nach dem Anlegen noch einmal bearbeitet | E5 |
@@ -948,7 +919,7 @@ Auswertung der echten Bibliothek (92 Songs, nur lesend) als Grundlage für Block
 
 ## Prüfungen vom 24.11.2026
 
-Beim Umsetzen von E3:
+Beim Umsetzen von E3 und E6:
 
 | Punkt | Ergebnis | Folge |
 |---|---|---|
@@ -956,6 +927,9 @@ Beim Umsetzen von E3:
 | Plätze nach wenigen Vergleichen | Nie verglichene Songs gelten als Mitte ihrer Stufe. Wer einmal verliert, steht deshalb sofort hinter ihnen („Platz 49 von 50“), wer einmal gewinnt, vorn | Gewollt, der Platz zeigt den Stand des Modells; brauchbar wird die Reihenfolge nach etwa sechs Vergleichen je Song. Nie verglichene Songs zeigen „Noch nicht verglichen“ statt eines Platzes |
 | Vorschläge für andere Sterne | Paare aus Nachbarstufen kommen nur „ab und zu“: etwa jedes fünfte Paar, und nur für Songs mit mindestens drei Vergleichen. Bis ein Song fünf davon hat, dauert es voraussichtlich einige Runden (geschätzt, mit echten Antworten noch nicht beobachtet) | Kommen Vorschläge zu langsam: den Anteil der Nachbarpaare erhöhen (`NEIGHBOR_SHARE` in `ranking.ts`) |
 | Navigation am Handy | Mit dem siebten Punkt ragte die Leiste bei 360 px Breite um 23 px über den Rand | Bis 420 px Breite weicht das Logo; ein achter Punkt passt nicht mehr |
+| Migration 013 | Zusammen mit 010 bis 012 auf einer Kopie der echten Bibliothek eingespielt: sauber. Danach hat noch kein Song eine Stimmung | Das Feld bleibt leer und ein Stimmungsfilter findet nichts, bis E7 Startwerte bringt oder Songs von Hand eingeordnet sind |
+| Gleiche Namen | Sechs Bereiche des Feldes heißen wie vorhandene Kategorien (fröhlich, melancholisch, entspannt, aufpushend, wütend, nachdenklich) | Im Generator stehen die Bereiche unter „Stimmung“; die Doppelung verschwindet mit E7 |
+| Länge des Song-Dialogs | Das Feld macht den Dialog gut 200 px höher, auch in der Schnellerfassung | Beobachten; wird es lästig, das Feld in der Schnellerfassung einklappbar machen |
 
 ## Prüfungen vom 21.11.2026
 
