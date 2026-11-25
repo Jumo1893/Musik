@@ -630,6 +630,93 @@ describe('API', { skip: unavailable ?? false }, () => {
     });
   });
 
+  describe('Top 5', () => {
+    const save = (week: string, body: unknown) => api('PUT', `/api/top5/${week}`, body);
+
+    async function createSongs(count: number): Promise<number[]> {
+      const ids: number[] = [];
+      for (let i = 1; i <= count; i++) ids.push((await createSong({ title: `Song ${i}`, artist: 'x' })).id);
+      return ids;
+    }
+
+    test('speichert die Top 5 einer Woche samt Honorable Mentions, die jüngste Woche zuerst', async () => {
+      const [a, b, c, d, e, f, g] = await createSongs(7);
+      assert.deepEqual(await api('GET', '/api/top5'), { status: 200, body: [] });
+
+      const first = await save('2026-11-16', { top: [c, a, b] });
+      assert.equal(first.status, 200, JSON.stringify(first.body));
+      assert.deepEqual(first.body, { weekStart: '2026-11-16', top: [c, a, b], mentions: [] });
+
+      const second = await save('2026-11-23', { top: [a, b, c, d, e], mentions: [g, f] });
+      assert.deepEqual(second.body, { weekStart: '2026-11-23', top: [a, b, c, d, e], mentions: [g, f] });
+      assert.deepEqual(
+        (await api('GET', '/api/top5')).body.map((week: Json) => week.weekStart),
+        ['2026-11-23', '2026-11-16'],
+      );
+
+      // Neu sortieren ersetzt die ganze Woche, auch den Wechsel zwischen Top 5 und Honorable Mentions.
+      const changed = await save('2026-11-23', { top: [b, a, c, d, g], mentions: [e] });
+      assert.deepEqual(changed.body, { weekStart: '2026-11-23', top: [b, a, c, d, g], mentions: [e] });
+
+      // Ein gelöschter Song verschwindet; die übrigen bleiben in Top 5 bzw. Honorable Mentions.
+      assert.equal((await api('DELETE', `/api/songs/${a}`)).status, 204);
+      const [latest] = (await api('GET', '/api/top5')).body;
+      assert.deepEqual(latest, { weekStart: '2026-11-23', top: [b, c, d, g], mentions: [e] });
+
+      // Leere Listen setzen eine Woche zurück.
+      const cleared = await save('2026-11-16', { top: [], mentions: [] });
+      assert.deepEqual(cleared.body, { weekStart: '2026-11-16', top: [], mentions: [] });
+      assert.deepEqual(
+        (await api('GET', '/api/top5')).body.map((week: Json) => week.weekStart),
+        ['2026-11-23'],
+      );
+    });
+
+    test('lehnt unsinnige Wochen und Listen ab und speichert dann nichts', async () => {
+      const ids = await createSongs(12);
+
+      const tuesday = await save('2026-11-24', { top: [ids[0]] });
+      assert.equal(tuesday.status, 400);
+      assert.equal(tuesday.body.fields.week, 'Eine Woche beginnt am Montag – bitte das Datum ihres Montags angeben.');
+      assert.equal((await save('kw48', { top: [ids[0]] })).status, 400);
+      assert.equal((await save('2026-02-30', { top: [ids[0]] })).status, 400);
+
+      const future = await save('2099-12-28', { top: [ids[0]] });
+      assert.equal(future.status, 400);
+      assert.equal(future.body.error, 'Diese Woche hat noch nicht begonnen.');
+
+      const tooMany = await save('2026-11-23', { top: ids.slice(0, 6) });
+      assert.equal(tooMany.status, 400);
+      assert.equal(tooMany.body.fields.top, 'Bitte höchstens 5 Songs in die Top 5 nehmen.');
+      assert.equal((await save('2026-11-23', { top: [ids[0]], mentions: ids.slice(1, 12) })).status, 400);
+
+      const twice = await save('2026-11-23', { top: [ids[0], ids[1]], mentions: [ids[1]] });
+      assert.equal(twice.status, 400);
+      assert.equal(
+        twice.body.fields.mentions,
+        'Ein Song steht entweder in den Top 5 oder bei den Honorable Mentions, nicht an beiden Stellen.',
+      );
+
+      const unknown = await save('2026-11-23', { top: [ids[0], 999_999] });
+      assert.equal(unknown.status, 400);
+      assert.equal(unknown.body.error, 'Mindestens einen der Songs gibt es nicht mehr.');
+
+      assert.deepEqual((await api('GET', '/api/top5')).body, []);
+    });
+
+    test('schnell nacheinander gespeicherte Änderungen derselben Woche kommen sich nicht in die Quere', async () => {
+      const ids = await createSongs(5);
+      const orders = [ids, [...ids].reverse(), [ids[2]!, ids[0]!, ids[4]!, ids[1]!, ids[3]!]];
+      const results = await Promise.all(orders.map((top) => save('2026-11-23', { top })));
+      assert.deepEqual(
+        results.map((result) => result.status),
+        [200, 200, 200],
+      );
+      const [stored] = (await api('GET', '/api/top5')).body;
+      assert.ok(orders.some((top) => JSON.stringify(top) === JSON.stringify(stored.top)), JSON.stringify(stored));
+    });
+  });
+
   describe('Kategorien', () => {
     test('listet Kategorien nach Namen sortiert mit Anzahl der Songs', async () => {
       await createSong({ title: 'a', artist: 'x', categoryIds: [CALM, SUMMER] });

@@ -34,6 +34,7 @@ import type {
   Song,
   SongInput,
   Stats,
+  Top5Week,
 } from './types.ts';
 
 /** Paare von Song-IDs für die Adresse: „12-34,56-78“ */
@@ -175,6 +176,14 @@ export const api = {
       request<Comparison>('POST', '/comparisons', input),
     /** Rückgängig: Der Vergleich zählt nicht mehr. */
     remove: (id: number) => request<void>('DELETE', `/comparisons/${id}`),
+  },
+  /** Top 5 der Woche samt Honorable Mentions */
+  top5: {
+    /** Alle Wochen mit einer Wahl, die jüngste zuerst */
+    list: () => request<Top5Week[]>('GET', '/top5'),
+    /** Ersetzt die Top 5 einer Woche; leere Listen setzen sie zurück. */
+    save: (week: Top5Week) =>
+      request<Top5Week>('PUT', `/top5/${week.weekStart}`, { top: week.top, mentions: week.mentions }),
   },
   categories: {
     list: () => request<Category[]>('GET', '/categories'),

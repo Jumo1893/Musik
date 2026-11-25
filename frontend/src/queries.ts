@@ -20,6 +20,7 @@ import type {
   Song,
   SongInput,
   SongRanking,
+  Top5Week,
 } from './types.ts';
 
 export const queryKeys = {
@@ -32,6 +33,7 @@ export const queryKeys = {
   merkliste: ['merkliste'],
   ranking: ['ranking'],
   settings: ['settings'],
+  top5: ['top5'],
 } as const;
 
 /**
@@ -136,6 +138,40 @@ export function useRemoveComparison() {
 /** Ändert nur die Sterne eines Songs, etwa um einen Vorschlag aus dem Vergleichen zu übernehmen. */
 export function useSetRating() {
   return useChange<{ id: number; rating: number | null }, Song>(({ id, rating }) => api.songs.setRating(id, rating));
+}
+
+/** Top 5 aller Wochen mit einer Wahl, die jüngste zuerst */
+export function useTop5Weeks() {
+  return useQuery({ queryKey: queryKeys.top5, queryFn: api.top5.list });
+}
+
+/**
+ * Speichert die Top 5 einer Woche und zeigt das Ergebnis sofort an, damit Umsortieren flüssig
+ * bleibt. Die Anfragen laufen nacheinander (scope), damit beim schnellen Klicken die letzte
+ * Änderung gewinnt; neu geladen wird erst nach der letzten, sonst sprängen die Zeilen kurz zurück.
+ * Schlägt das Speichern fehl, zeigt das Neuladen wieder den gespeicherten Stand.
+ */
+export function useSaveTop5Week() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: queryKeys.top5,
+    scope: { id: 'top5' },
+    mutationFn: api.top5.save,
+    onMutate: async (week: Top5Week) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.top5 });
+      queryClient.setQueryData<Top5Week[]>(queryKeys.top5, (weeks = []) => {
+        const others = weeks.filter((candidate) => candidate.weekStart !== week.weekStart);
+        const chosen = week.top.length + week.mentions.length > 0 ? [week] : [];
+        return [...others, ...chosen].sort((a, b) => b.weekStart.localeCompare(a.weekStart));
+      });
+    },
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey: queryKeys.top5 }) === 1) {
+        return queryClient.invalidateQueries({ queryKey: queryKeys.top5 });
+      }
+      return undefined;
+    },
+  });
 }
 
 export function useCategories() {

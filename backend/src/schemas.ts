@@ -2,6 +2,7 @@
 // einheitlich zu NULL, damit in der Datenbank nie leere Zeichenketten landen.
 
 import * as z from 'zod';
+import { isCalendarDate, isMonday } from './services/weeks.ts';
 import { VIDEO_ID_PATTERN } from './services/youtubeIds.ts';
 
 z.config(z.locales.de());
@@ -287,6 +288,41 @@ export const playlistInputSchema = z.object({
   criteria: generatorCriteriaSchema.nullish().transform((value) => value ?? null),
 });
 export type PlaylistInput = z.infer<typeof playlistInputSchema>;
+
+/** So viele Plätze hat die Top 5 einer Woche … */
+export const TOP5_SIZE = 5;
+/** … und höchstens so viele Honorable Mentions. */
+export const MAX_TOP5_MENTIONS = 10;
+
+const WEEK_FORMAT = 'Bitte die Woche als Datum ihres Montags angeben, etwa 2026-11-23.';
+
+/** Woche der Top 5 als Datum ihres Montags (Pfad: PUT /api/top5/2026-11-23) */
+export const top5WeekParamsSchema = z.object({
+  week: z
+    .string({ error: WEEK_FORMAT })
+    .refine(isCalendarDate, { message: WEEK_FORMAT, abort: true })
+    .refine(isMonday, 'Eine Woche beginnt am Montag – bitte das Datum ihres Montags angeben.'),
+});
+
+/** Top 5 einer Woche: Platz 1 bis 5 in dieser Reihenfolge, dazu die Honorable Mentions. */
+export const top5InputSchema = z
+  .object({
+    top: z
+      .array(idSchema)
+      .max(TOP5_SIZE, `Bitte höchstens ${TOP5_SIZE} Songs in die Top 5 nehmen.`)
+      .default([])
+      .transform(unique),
+    mentions: z
+      .array(idSchema)
+      .max(MAX_TOP5_MENTIONS, `Bitte höchstens ${MAX_TOP5_MENTIONS} Honorable Mentions wählen.`)
+      .default([])
+      .transform(unique),
+  })
+  .refine((input) => !input.mentions.some((id) => input.top.includes(id)), {
+    message: 'Ein Song steht entweder in den Top 5 oder bei den Honorable Mentions, nicht an beiden Stellen.',
+    path: ['mentions'],
+  });
+export type Top5Input = z.infer<typeof top5InputSchema>;
 
 export const lookupQuerySchema = z.object({
   term: z

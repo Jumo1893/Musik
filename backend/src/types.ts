@@ -94,6 +94,16 @@ export interface RankingOverview {
   songs: SongRanking[];
 }
 
+/** Top 5 einer Woche samt Honorable Mentions */
+export interface Top5Week {
+  /** Montag der Woche, etwa „2026-11-23“; die Woche läuft bis Sonntag. */
+  weekStart: string;
+  /** Platz 1 bis 5 in dieser Reihenfolge; weniger, solange noch nicht alle Plätze vergeben sind */
+  top: number[];
+  /** Knapp nicht in den Top 5, in dieser Reihenfolge */
+  mentions: number[];
+}
+
 /** Eintrag der Merkliste: ein Song, der später erfasst werden soll. */
 export interface NotedSong {
   id: number;

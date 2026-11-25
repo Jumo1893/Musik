@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { Category, CategoryKind, GeneratorCriteria, GenreInfo, Song, SongRanking } from '../types.ts';
+import type { Category, CategoryKind, GeneratorCriteria, GenreInfo, Song, SongRanking, Top5Week } from '../types.ts';
 import {
   countFeatures,
   describeShare,
@@ -49,6 +49,30 @@ import {
   rememberPair,
 } from './ranking.ts';
 import { librarySuggestions, type SuggestionTarget } from './suggestions.ts';
+import {
+  describeMovement,
+  hasRoom,
+  insertSong,
+  movementOf,
+  moveSong,
+  nextTarget,
+  pickerEntries,
+  removeSong,
+  shownTarget,
+  splitRanking,
+  targetIndex,
+  top5Path,
+  weeksInTop,
+} from './top5.ts';
+import {
+  addWeeks,
+  formatWeekRange,
+  formatWeekRangeShort,
+  isoWeekOf,
+  isWeekStart,
+  weekLabel,
+  weekStartOf,
+} from './weeks.ts';
 import { libraryLanguages, suggestLanguage } from './languages.ts';
 import {
   addGenre,
@@ -1064,6 +1088,150 @@ describe('Vergleichen', () => {
     expect(levelProgress(rankings)).toEqual([
       { rating: 5, songs: 1, compared: 1, averageComparisons: 2 },
       { rating: 4, songs: 2, compared: 1, averageComparisons: 1.5 },
+    ]);
+  });
+});
+
+describe('Wochen der Top 5', () => {
+  test('der Montag einer Woche nach dem Kalender des Browsers', () => {
+    expect(weekStartOf(new Date(2026, 10, 23, 0, 5))).toBe('2026-11-23');
+    expect(weekStartOf(new Date(2026, 10, 29, 23, 55))).toBe('2026-11-23');
+    expect(weekStartOf(new Date(2027, 0, 1, 12))).toBe('2026-12-28');
+    // Über die Zeitumstellung Ende Oktober hinweg
+    expect(weekStartOf(new Date(2026, 9, 26, 1))).toBe('2026-10-26');
+    expect(addWeeks('2026-10-19', 1)).toBe('2026-10-26');
+    expect(addWeeks('2026-11-23', -1)).toBe('2026-11-16');
+    expect(addWeeks('2026-12-28', 1)).toBe('2027-01-04');
+  });
+
+  test('erkennt Montage und Kalenderwochen nach ISO 8601', () => {
+    expect(isWeekStart('2026-11-23')).toBe(true);
+    expect(isWeekStart('2026-11-24')).toBe(false);
+    expect(isWeekStart('2026-02-30')).toBe(false);
+    expect(isWeekStart('kw48')).toBe(false);
+    expect(isoWeekOf('2026-11-23')).toEqual({ year: 2026, week: 48 });
+    expect(isoWeekOf('2026-12-28')).toEqual({ year: 2026, week: 53 });
+    expect(isoWeekOf('2027-01-04')).toEqual({ year: 2027, week: 1 });
+    expect(isoWeekOf('2025-12-29')).toEqual({ year: 2026, week: 1 });
+  });
+
+  test('Namen und Zeiträume', () => {
+    expect(weekLabel('2026-11-23')).toBe('KW 48');
+    expect(weekLabel('2026-11-23', '2026-11-30')).toBe('KW 48');
+    expect(weekLabel('2026-12-28', '2027-01-11')).toBe('KW 53/2026');
+    expect(formatWeekRange('2026-11-23')).toBe('23.–29. November 2026');
+    expect(formatWeekRange('2026-11-30')).toBe('30. November – 6. Dezember 2026');
+    expect(formatWeekRange('2026-12-28')).toBe('28. Dezember 2026 – 3. Januar 2027');
+    expect(formatWeekRangeShort('2026-11-23')).toBe('23.–29.11.');
+    expect(formatWeekRangeShort('2026-11-30')).toBe('30.11.–6.12.');
+    expect(top5Path('2026-11-23', '2026-11-23')).toBe('/top5');
+    expect(top5Path('2026-11-16', '2026-11-23')).toBe('/top5/2026-11-16');
+  });
+});
+
+describe('Top 5', () => {
+  const week = (weekStart: string, top: number[], mentions: number[] = []): Top5Week => ({ weekStart, top, mentions });
+
+  test('einsortieren schiebt alle dahinter nach unten, Platz 5 zu den Honorable Mentions', () => {
+    const full = { top: [1, 2, 3, 4, 5], mentions: [6] };
+    expect(insertSong(full, 9, 1)).toEqual({ top: [1, 9, 2, 3, 4], mentions: [5, 6] });
+    expect(insertSong(full, 9, targetIndex(full, 'mention'))).toEqual({ top: [1, 2, 3, 4, 5], mentions: [6, 9] });
+    // Ein schon gewählter Song wandert nur.
+    expect(insertSong(full, 6, 0)).toEqual({ top: [6, 1, 2, 3, 4], mentions: [5] });
+    // Hinter den nächsten freien Platz geht es nicht.
+    const partial = { top: [1, 2], mentions: [] };
+    expect(targetIndex(partial, 4)).toBe(2);
+    expect(shownTarget(partial, 4)).toBe(2);
+    expect(shownTarget(partial, 'mention')).toBe(2);
+    expect(shownTarget(full, 'mention')).toBe('mention');
+    expect(insertSong(partial, 9, targetIndex(partial, 4))).toEqual({ top: [1, 2, 9], mentions: [] });
+    expect(nextTarget(0)).toBe(1);
+    expect(nextTarget(4)).toBe('mention');
+    expect(nextTarget('mention')).toBe('mention');
+  });
+
+  test('verschieben tauscht mit dem Nachbarn, auch über die Grenze nach Platz 5', () => {
+    const lists = { top: [1, 2, 3, 4, 5], mentions: [6, 7] };
+    expect(moveSong(lists, 2, -1)).toEqual({ top: [2, 1, 3, 4, 5], mentions: [6, 7] });
+    expect(moveSong(lists, 5, 1)).toEqual({ top: [1, 2, 3, 4, 6], mentions: [5, 7] });
+    expect(moveSong(lists, 6, -1)).toEqual({ top: [1, 2, 3, 4, 6], mentions: [5, 7] });
+    expect(moveSong(lists, 1, -1)).toBe(lists);
+    expect(moveSong(lists, 7, 1)).toBe(lists);
+    expect(moveSong(lists, 99, 1)).toBe(lists);
+  });
+
+  test('herausnehmen lässt die erste Honorable Mention nachrücken; voll ist bei 15', () => {
+    expect(removeSong({ top: [1, 2, 3, 4, 5], mentions: [6, 7] }, 2)).toEqual({ top: [1, 3, 4, 5, 6], mentions: [7] });
+    expect(removeSong({ top: [1, 2], mentions: [] }, 1)).toEqual({ top: [2], mentions: [] });
+    const ids = Array.from({ length: 16 }, (_, index) => index + 1);
+    expect(splitRanking(ids)).toEqual({ top: [1, 2, 3, 4, 5], mentions: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15] });
+    expect(hasRoom(splitRanking(ids))).toBe(false);
+    expect(hasRoom(splitRanking(ids.slice(0, 14)))).toBe(true);
+  });
+
+  test('Bewegungen gegenüber der Woche davor', () => {
+    const earlier = [week('2026-11-16', [1, 2, 3, 4, 5], [6]), week('2026-11-09', [7])];
+    const now = { top: [2, 1, 6, 7, 8], mentions: [5, 4, 9] };
+    expect(movementOf(2, now, earlier)).toEqual({ kind: 'up', places: 1 });
+    expect(movementOf(1, now, earlier)).toEqual({ kind: 'down', places: 1 });
+    expect(movementOf(6, now, earlier)).toEqual({ kind: 'promoted' });
+    expect(movementOf(7, now, earlier)).toEqual({ kind: 'back' });
+    expect(movementOf(8, now, earlier)).toEqual({ kind: 'new' });
+    expect(movementOf(5, now, earlier)).toEqual({ kind: 'dropped' });
+    expect(movementOf(9, now, earlier)).toEqual({ kind: 'new' });
+    expect(movementOf(3, { top: [9, 8, 3], mentions: [] }, earlier)).toEqual({ kind: 'same' });
+    expect(movementOf(6, { top: [], mentions: [6] }, earlier)).toEqual({ kind: 'same' });
+    // Ohne frühere Woche wäre jeder Song neu – dann keine Abzeichen.
+    expect(movementOf(1, now, [])).toBeNull();
+
+    expect(describeMovement({ kind: 'up', places: 2 }, 'KW 47')).toEqual({
+      badge: '▲ 2',
+      label: '2 Plätze höher als in KW 47',
+      tone: 'up',
+    });
+    expect(describeMovement({ kind: 'down', places: 1 }, 'KW 47').label).toBe('Einen Platz tiefer als in KW 47');
+    expect(describeMovement({ kind: 'new' }, 'KW 47').badge).toBe('Neu');
+    expect(describeMovement({ kind: 'back' }, 'KW 47').badge).toBe('Wieder da');
+  });
+
+  test('zählt die Wochen in den Top 5 bis zur angezeigten', () => {
+    const weeks = [week('2026-11-23', [1]), week('2026-11-16', [1, 2], [3]), week('2026-11-09', [2, 1])];
+    expect(weeksInTop(1, weeks, '2026-11-23')).toBe(3);
+    expect(weeksInTop(1, weeks, '2026-11-16')).toBe(2);
+    expect(weeksInTop(3, weeks, '2026-11-23')).toBe(0);
+  });
+
+  test('die Auswahl bietet erst die Woche davor, dann alle nach Bewertung samt Platz', () => {
+    const lastWeekMention = song({ title: 'Vorwoche HM', rating: 2 });
+    const lastWeekFirst = song({ title: 'Vorwoche 1', rating: 3 });
+    const chosen = song({ title: 'Schon gewählt', rating: 5 });
+    const unrated = song({ title: 'Ohne Sterne' });
+    const best = song({ title: 'Fünf Sterne', rating: 5 });
+    const good = song({ title: 'Vier Sterne', rating: 4 });
+    const better = song({ title: 'Vier Sterne, Platz 1', rating: 4 });
+    const previous = week('2026-11-16', [lastWeekFirst.id, chosen.id], [lastWeekMention.id]);
+    const rankings = new Map<number, SongRanking>([
+      [better.id, { songId: better.id, rating: 4, comparisons: 6, strength: 2, place: 1, levelSize: 2, rankedRating: 4.45, suggestion: null }],
+      [good.id, { songId: good.id, rating: 4, comparisons: 6, strength: 0.5, place: 2, levelSize: 2, rankedRating: 3.55, suggestion: null }],
+    ]);
+
+    const entries = pickerEntries([good, unrated, lastWeekMention, best, chosen, better, lastWeekFirst], {
+      chosen: { top: [chosen.id], mentions: [] },
+      previous,
+      rankings,
+    });
+    expect(entries.map((entry) => entry.song.title)).toEqual([
+      'Vorwoche 1',
+      'Vorwoche HM',
+      'Fünf Sterne',
+      'Vier Sterne, Platz 1',
+      'Vier Sterne',
+      'Ohne Sterne',
+    ]);
+    expect(entries.map((entry) => entry.before)).toEqual([1, 'mention', null, null, null, null]);
+    expect(pickerEntries([good, best], { chosen: { top: [], mentions: [] }, previous: null }).map((entry) => entry.before)).toEqual([
+      null,
+      null,
     ]);
   });
 });

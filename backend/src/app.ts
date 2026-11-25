@@ -11,6 +11,7 @@ import { playlistsRouter } from './routes/playlists.ts';
 import { settingsRouter } from './routes/settings.ts';
 import { songsRouter } from './routes/songs.ts';
 import { statsRouter } from './routes/stats.ts';
+import { top5Router } from './routes/top5.ts';
 import { youtubeRouter } from './routes/youtube.ts';
 import type { GenreLookupService } from './services/genreLookup.ts';
 import type { LibraryJobs } from './services/libraryJobs.ts';
@@ -74,6 +75,7 @@ export function createApp(pool: Pool, options: AppOptions): Express {
   app.use('/api/settings', settingsRouter(pool));
   app.use('/api/merkliste', merklisteRouter(pool));
   app.use('/api/comparisons', comparisonsRouter(pool));
+  app.use('/api/top5', top5Router(pool));
   app.use('/api/genres', genresRouter(pool));
   app.use('/api/playlists', playlistsRouter(pool, options.youtube));
   app.use('/api/stats', statsRouter(pool));

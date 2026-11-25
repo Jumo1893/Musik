@@ -7,6 +7,8 @@ import {
   lookupQuerySchema,
   playlistInputSchema,
   songInputSchema,
+  top5InputSchema,
+  top5WeekParamsSchema,
 } from './schemas.ts';
 
 function messagesOf(fn: () => unknown): string[] {
@@ -218,6 +220,38 @@ describe('playlistInputSchema', () => {
     const playlist = playlistInputSchema.parse({ name: 'x', criteria: { includeCategoryIds: [1], targetMinutes: 45 } });
     assert.equal(playlist.criteria?.targetMinutes, 45);
     assert.equal(playlist.criteria?.order, 'shuffle');
+  });
+});
+
+describe('top5InputSchema', () => {
+  test('behält die Reihenfolge, entfernt Dopplungen und ergänzt fehlende Listen', () => {
+    assert.deepEqual(top5InputSchema.parse({ top: [4, 2, 4, 9] }), { top: [4, 2, 9], mentions: [] });
+    assert.deepEqual(top5InputSchema.parse({}), { top: [], mentions: [] });
+  });
+
+  test('höchstens fünf Plätze und zehn Honorable Mentions, kein Song an beiden Stellen', () => {
+    assert.deepEqual(messagesOf(() => top5InputSchema.parse({ top: [1, 2, 3, 4, 5, 6] })), [
+      'Bitte höchstens 5 Songs in die Top 5 nehmen.',
+    ]);
+    assert.deepEqual(
+      messagesOf(() => top5InputSchema.parse({ top: [1], mentions: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] })),
+      ['Bitte höchstens 10 Honorable Mentions wählen.'],
+    );
+    assert.deepEqual(messagesOf(() => top5InputSchema.parse({ top: [1, 2], mentions: [3, 2] })), [
+      'Ein Song steht entweder in den Top 5 oder bei den Honorable Mentions, nicht an beiden Stellen.',
+    ]);
+  });
+
+  test('die Woche ist das Datum ihres Montags', () => {
+    assert.deepEqual(top5WeekParamsSchema.parse({ week: '2026-11-23' }), { week: '2026-11-23' });
+    assert.deepEqual(messagesOf(() => top5WeekParamsSchema.parse({ week: '2026-11-24' })), [
+      'Eine Woche beginnt am Montag – bitte das Datum ihres Montags angeben.',
+    ]);
+    for (const week of ['kw48', '2026-02-30', '23.11.2026']) {
+      assert.deepEqual(messagesOf(() => top5WeekParamsSchema.parse({ week })), [
+        'Bitte die Woche als Datum ihres Montags angeben, etwa 2026-11-23.',
+      ]);
+    }
   });
 });
 

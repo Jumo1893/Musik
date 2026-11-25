@@ -10,6 +10,7 @@ import { PlaylistsPage } from './pages/PlaylistsPage.tsx';
 import { ReleaseYearsPage } from './pages/ReleaseYearsPage.tsx';
 import { SongsPage } from './pages/SongsPage.tsx';
 import { StatsPage } from './pages/StatsPage.tsx';
+import { Top5Page } from './pages/Top5Page.tsx';
 import { YoutubeImportPage } from './pages/YoutubeImportPage.tsx';
 import { YoutubePage } from './pages/YoutubePage.tsx';
 
@@ -30,6 +31,8 @@ export function App() {
         <Route path="songs/erscheinungsjahre" element={<ReleaseYearsPage />} />
         <Route path="merkliste" element={<MerklistePage />} />
         <Route path="vergleichen" element={<ComparePage />} />
+        <Route path="top5" element={<Top5Page />} />
+        <Route path="top5/:week" element={<Top5Page />} />
         <Route path="kategorien" element={<CategoriesPage />} />
         <Route path="playlists" element={<PlaylistsPage />} />
         <Route path="playlists/neu" element={<GeneratorPage />} />
