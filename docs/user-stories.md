@@ -1,6 +1,6 @@
 # Ideen als User Stories
 
-Stand 24.11.2026 · Grundlage: Branch `feature/merkmale` (Datenbank bis Migration 014 „Merkmale“, baut auf `feature/stimmungsfeld` und `feature/vergleichen` auf) · Umgesetzt und deshalb entfernt: A1–A7, A9, A13, A15 und A16 (je ein Commit, inzwischen in `main`) sowie E3 (Branch `feature/vergleichen`), E6 (Branch `feature/stimmungsfeld`) und E8 (Branch `feature/merkmale`). Dabei neu entstanden: A18–A21, B6 und C9, siehe auch [Prüfungen vom 21.11.2026](#prüfungen-vom-21112026), aus E3 die Fünferrunde E12, siehe [Prüfungen vom 24.11.2026](#prüfungen-vom-24112026); was E6 aufgeworfen hat, steht dort und bei E7, B1, B3 und E10, was E8 aufgeworfen hat, dort und bei B4, B6, D2, D3, E9 und E11. Neu am 23.11.2026: Block E „Bewerten und Einordnen“ aus dem [Befund vom 23.11.2026](#befund-vom-23112026).
+Stand 25.11.2026 · Grundlage: Branch `feature/top5` (Datenbank bis Migration 015 „Top 5“, baut auf `feature/merkmale`, `feature/stimmungsfeld` und `feature/vergleichen` auf) · Neu am 25.11.2026: die Top 5 der Woche mit Honorable Mentions (auf Wunsch, ohne eigene Story umgesetzt) und daraus Block F mit den Folgeideen, siehe [Prüfungen vom 25.11.2026](#prüfungen-vom-25112026) · Umgesetzt und deshalb entfernt: A1–A7, A9, A13, A15 und A16 (je ein Commit, inzwischen in `main`) sowie E3 (Branch `feature/vergleichen`), E6 (Branch `feature/stimmungsfeld`) und E8 (Branch `feature/merkmale`). Dabei neu entstanden: A18–A21, B6 und C9, siehe auch [Prüfungen vom 21.11.2026](#prüfungen-vom-21112026), aus E3 die Fünferrunde E12, siehe [Prüfungen vom 24.11.2026](#prüfungen-vom-24112026); was E6 aufgeworfen hat, steht dort und bei E7, B1, B3 und E10, was E8 aufgeworfen hat, dort und bei B4, B6, D2, D3, E9 und E11. Neu am 23.11.2026: Block E „Bewerten und Einordnen“ aus dem [Befund vom 23.11.2026](#befund-vom-23112026).
 
 Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinzufügen**. Jede Story hat eine Priorität (hoch / mittel / niedrig) und eine grobe Größe:
 
@@ -57,25 +57,30 @@ Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinz
 | E10 | Ähnliche Songs im Dialog als Vorlage | mittel | S–M |
 | E11 | Kategorien prüfen und Auffälligkeiten zeigen | mittel | M |
 | E12 | Fünferrunde: fünf Songs einer Stufe auf einmal ordnen | niedrig | S–M |
+| | **Top 5** | | |
+| F1 | Top 5 anhören, als Playlist behalten, teilen | mittel | S |
+| F2 | Dauerbrenner: Bestenliste über alle Wochen | niedrig | S |
+| F3 | Anderer Rhythmus als wöchentlich | niedrig | S–M |
 
 ## Empfohlene Reihenfolge
 
-1. **Vor dem nächsten Update der echten App:** D1 (Sicherung). Live läuft Migration 009; mit `main` kommen 010 und 011 dazu, mit E3 die 012, mit E6 die 013 und mit E8 die 014 (alle auf einer Kopie der Bibliothek getestet).
+1. **Vor dem nächsten Update der echten App:** D1 (Sicherung). Live läuft Migration 009; mit `main` kommen 010 und 011 dazu, mit E3 die 012, mit E6 die 013, mit E8 die 014 und mit den Top 5 die 015 (alle auf einer Kopie der Bibliothek getestet).
 2. **Schnelle Gewinne:** B2, C1, B6 und A21, dazu E1 und E2. Klein, sofort spürbar; A21 füllt die neuen Angaben aus A15 für alle vorhandenen Songs, E1 hält Songs mit vielen Kategorien aus fast jeder Playlist heraus, E2 macht die Sterne eindeutiger.
 3. **Bibliothek vollständig machen:** B1 (Mitsingen und Sprache fehlen allen bisherigen Songs). Dieselben Karten nutzen später E5 und E7.
 4. **Einordnen neu aufstellen:** Als Nächstes E7: Das Stimmungsfeld (E6) ist da, aber noch kein Song hat eine Stimmung, und die Stimmungs-Kategorien sollen abgelöst werden. E8 ist umgesetzt; dazu passen jetzt D3 („wütend“ und „agressiv“) und E9 (nach C1). E10 und E11 runden ab.
 5. **Bewertung über die Zeit:** E4 und E5 (E3 ist umgesetzt); E12, wenn das Vergleichen zu lange dauert.
-6. Danach nach Lust und Laune: A10 mit A17, A11, A8, B3/B4, C2 bis C5.
+6. Danach nach Lust und Laune: A10 mit A17, A11, A8, B3/B4, C2 bis C5; für die Top 5 zuerst F1, F2, wenn ein paar Wochen zusammengekommen sind.
 7. **Entscheidung offen:** A18 (inoffizielle Schnittstelle von YouTube Music). Zu E6 entschieden am 24.11.2026: Die Skala löst die Stimmungs-Kategorien ab (mit E7).
 
 ## Für alle Stories
 
 - **Online-Dienste:** Wie bei Tempo und Genres wird nur ein Treffer übernommen, bei dem Titel und Interpret passen (Regeln in `backend/src/services/songMatching.ts`, für Dubletten gespiegelt in `frontend/src/lib/songMatching.ts`), und nur in leere Felder. Selbst eingetragene Werte bleiben. Jeder neue Dienst kommt in den README-Abschnitt „Was nach außen geht“. Fällt ein Dienst aus, funktioniert alles andere weiter.
-- **Datenbank:** Neue Spalten oder Tabellen kommen als neue Migration; die nächste freie Nummer ist 015.
+- **Datenbank:** Neue Spalten oder Tabellen kommen als neue Migration; die nächste freie Nummer ist 016.
 - **Platz innerhalb einer Stufe:** Seit E3 liefert `GET /api/comparisons/ranking` für jeden Song Platz, Größe der Stufe, die Sterne samt Platz (`rankedRating`, wie der Generator rechnet) und Vorschläge für andere Sterne; in der Oberfläche hält ihn `useRankingBySong`.
 - **Stimmungsfeld:** Seit E6 hat jeder Song eine Stimmung (`mood`, 1 düster bis 5 euphorisch, darf fehlen). Die neun Bereiche („fröhlich“: Stimmung 4–5 bei Energie 3 …) stehen mit Namen und Grenzen nur in `frontend/src/lib/moodField.ts` (`MOOD_REGIONS`, `regionOf`, `regionCriteria`, `regionOfCriteria`). Das Feld im Song-Dialog ist `MoodField`, das Wärmefeld der Auswertung `HeatGrid` in `charts.tsx`; beide lassen sich wiederverwenden.
 - **Arten der Kategorien:** Seit E8 hat jede Kategorie eine Art (`kind`: `feature` Merkmal, `occasion` Anlass, `mood` Stimmung), eine Beschreibung und bis zu drei Beispielsongs (`exampleSongIds`). Gruppieren, Mitzählen und die Höchstzahl stehen in `frontend/src/lib/categoryKinds.ts`, die Anzeige nach Art in `CategoryGroups`. Einstellungen der App liegen in der Tabelle `settings` (`GET`/`PATCH /api/settings`, bisher die Höchstzahl der Merkmale).
-- **Navigation:** Mit „Vergleichen“ hat sie sieben Punkte; auf schmalen Handys weicht dafür schon das Logo. Ein achter Punkt passt dort nicht mehr, neue Seiten wie das Nachbewerten (E5) besser von vorhandenen Seiten aus öffnen.
+- **Navigation:** Mit „Top 5“ hat sie acht Punkte. Unter 520 px Breite, also auf Handys, steht sie in zwei Reihen zu je vier Punkten (ohne Logo), darüber in einer Zeile. Ein neunter Punkt bräche dieses Raster; neue Seiten wie das Nachbewerten (E5) besser von vorhandenen Seiten aus öffnen.
+- **Top 5:** Tabelle `top5_songs` mit dem Montag der Woche und der Position (1 bis 5 die Top 5, 6 bis 15 die Honorable Mentions); `GET /api/top5` liefert alle Wochen, `PUT /api/top5/:week` ersetzt eine. Wochen rechnet `frontend/src/lib/weeks.ts` (Montag, Kalenderwoche, Zeitraum), Rangliste, Bewegungen und Auswahl stehen in `frontend/src/lib/top5.ts`, gespeichert wird über `useSaveTop5Week`.
 - **Aufträge über die ganze Bibliothek:** `LibraryJobs` mit `/api/jobs` (seit A5 und A7) übernimmt Fortschritt, Anhalten und die Fundliste; die Oberfläche hält `useLibraryJob`. Für A10, A14 und A21 wiederverwenden.
 - **Tests:** API-Tests laufen nur gegen die Test-Datenbank des getrennten Stacks (`-p musiktest`, Port 5433), nie gegen die echte Bibliothek auf Port 8090.
 
@@ -496,6 +501,7 @@ Priorität mittel · Größe S
 2. Die Pfeile bleiben für Tastatur und Screenreader; dazu kommt „An Position …“.
 3. Die neue Reihenfolge wird sofort gespeichert. Bei einer verknüpften YouTube-Playlist steht dabei: „Wird beim nächsten Abgleich übertragen“.
 4. Im Vorschlag des Generators geht das genauso.
+5. Auf der Seite „Top 5“ ebenfalls, über die Grenze zwischen Platz 5 und den Honorable Mentions hinweg (bisher mit Pfeilen, `insertSong` in `frontend/src/lib/top5.ts` setzt einen Song schon an jede Stelle).
 
 ### C6 · Energie- und Tempoverlauf einer Playlist
 
@@ -871,6 +877,67 @@ Priorität niedrig · Größe S–M
 
 ---
 
+## F · Top 5
+
+Seit dem 25.11.2026 wählt man auf der Seite „Top 5“ jede Woche (Montag bis Sonntag) die fünf Lieblingssongs in einer Reihenfolge, dazu bis zu zehn Honorable Mentions. Eine neue Woche lässt sich aus der vorigen übernehmen; jede Zeile zeigt die Veränderung gegenüber der Woche davor, der Verlauf alle anderen Wochen. Die Stories bauen darauf auf.
+
+### F1 · Top 5 anhören, als Playlist behalten, teilen
+
+Priorität mittel · Größe S
+
+> Als Nutzer möchte ich meine Top 5 der Woche direkt anhören, als Playlist behalten oder als Text verschicken, damit ich sie auch außerhalb der App nutze.
+
+**Heute:** Die Seite zeigt die Wochen nur an; abspielen, kopieren oder exportieren lässt sich nichts.
+
+**Akzeptanzkriterien**
+
+1. „Auf YouTube abspielen“ öffnet die Top 5 der Woche als Wiedergabeliste, wahlweise mit den Honorable Mentions; wie bei Playlists zählen nur Songs mit YouTube-Link.
+2. „Als Text kopieren“ ergibt „Meine Top 5 · KW 48“, darunter „1. Adele – Rolling In the Deep“ usw. und die Honorable Mentions.
+3. „Als Playlist speichern“ legt eine Playlist „Top 5 · KW 48“ mit beiden Listen an; eine spätere Änderung der Woche ändert die Playlist nicht.
+
+**Hinweise zur Umsetzung**
+
+- `youtubeQueueUrl` und das Kopieren samt Rückfall auf ein Textfeld gibt es auf der Playlist-Seite schon.
+
+### F2 · Dauerbrenner: Bestenliste über alle Wochen
+
+Priorität niedrig · Größe S
+
+> Als Nutzer möchte ich sehen, welche Songs am längsten und am höchsten in meinen Top 5 standen, damit die Wochen mit der Zeit eine Geschichte erzählen.
+
+**Heute:** Jede Zeile nennt die Wochen in den Top 5 („3 Wochen dabei“), der Verlauf zeigt die Wochen einzeln. Eine Zusammenfassung fehlt.
+
+**Akzeptanzkriterien**
+
+1. Unter dem Verlauf eine Bestenliste: Wochen in den Top 5, davon auf Platz 1, beste Platzierung; wahlweise nach Punkten (Platz 1 = 5 Punkte bis Platz 5 = 1).
+2. Zeitraum wählbar: dieses Jahr oder alles.
+3. Der Song-Dialog nennt „7 Wochen in den Top 5, zuletzt KW 48, bester Platz 1“.
+
+**Hinweise zur Umsetzung**
+
+- Alles steckt schon in `GET /api/top5`; `weeksInTop` in `frontend/src/lib/top5.ts` zählt die Wochen.
+
+### F3 · Anderer Rhythmus als wöchentlich
+
+Priorität niedrig · Größe S–M
+
+> Als Nutzer möchte ich die Top 5 auch alle zwei Wochen oder einmal im Monat wählen können, falls mir eine Woche zu kurz wird.
+
+**Heute:** Fest wöchentlich (Montag bis Sonntag, Kalenderwoche). Gewünscht war am 25.11.2026 „jede Woche aufs Neue“, der Rhythmus aber nur als Beispiel genannt.
+
+**Akzeptanzkriterien**
+
+1. Auf der Seite „Top 5“ lässt sich der Rhythmus einstellen: wöchentlich, alle zwei Wochen, monatlich.
+2. Bisher gewählte Wochen bleiben, wie sie sind, und stehen weiter im Verlauf.
+3. Der Erinnerungspunkt am Menüpunkt richtet sich nach dem Rhythmus.
+
+**Hinweise zur Umsetzung**
+
+- Gespeichert wird der erste Tag des Zeitraums (`top5_songs.week_start`); heute verlangt eine Prüfung in der Datenbank einen Montag. Für Monate müsste sie fallen, der Rhythmus käme in die Tabelle `settings`.
+- Die Bewegungen vergleichen schon heute mit der jüngsten früheren Wahl; ausgelassene Wochen stören also nicht.
+
+---
+
 ## Weitere Ideen, nur angerissen
 
 - **Interpreten-Seite:** alle Songs eines Interpreten, Ø Bewertung, häufigste Kategorien, „Mehr von diesem Interpreten“ (A11).
@@ -896,6 +963,18 @@ Auswertung der echten Bibliothek (92 Songs, nur lesend) als Grundlage für Block
 | Interpreten | 15 Songs von DAT ADAM, meist mit denselben Kategorien | E10 |
 | Später geändert | 2 von 92 Songs wurden nach dem Anlegen noch einmal bearbeitet | E5 |
 | Playlists | noch keine gespeichert | – |
+
+## Prüfungen vom 25.11.2026
+
+Beim Umsetzen der Top 5 der Woche:
+
+| Punkt | Ergebnis | Folge |
+|---|---|---|
+| Migration 015 | Zusammen mit 010 bis 014 auf einer Kopie der echten Bibliothek (92 Songs, Stand 009) eingespielt: sauber, die Tabelle startet leer | Vor dem Update der echten App trotzdem sichern (D1 bzw. README) |
+| Navigation am Handy | Mit acht Punkten liefen die Beschriftungen bei 360 px ineinander („MerklisteVergleichen“), und „Top 5“ brach in zwei Zeilen um | Unter 520 px Breite zwei Reihen zu je vier Punkten; die Leiste ist dort gut 40 px höher |
+| Auswahl nach Anlagedatum | Verworfen: 73 der 92 Songs stammen vom 21.11.2026, „in den letzten 14 Tagen angelegt“ hätte fast alle nach vorn geholt | Die Auswahl zeigt erst die Songs der Woche davor, dann alle nach Bewertung samt Platz aus dem Vergleichen |
+| Schnelles Umsortieren | Drei Klicks kurz hintereinander: Die Anfragen laufen nacheinander, danach stimmen Server und Anzeige überein; neu geladen wird erst nach der letzten | – |
+| Gelöschte Songs | Ein gelöschter Song verschwindet aus allen Wochen, auch aus früheren; die übrigen rücken auf, bleiben aber in den Top 5 bzw. bei den Honorable Mentions | Gewollt, wie bei Playlists |
 
 ## Prüfungen vom 24.11.2026
 
