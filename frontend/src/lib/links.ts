@@ -82,6 +82,21 @@ export function youtubeIdOf(song: Pick<Song, 'youtubeUrl' | 'youtubeMusicUrl'>):
   return extractYoutubeId(song.youtubeUrl) ?? extractYoutubeId(song.youtubeMusicUrl);
 }
 
+/** Womit sich in einen Song reinhören lässt */
+export type PreviewSource = { appleMusicUrl: string } | { videoId: string };
+
+/**
+ * Hörprobe von Apple, wenn der Link zu einem einzelnen Song führt, sonst das YouTube-Video; null,
+ * wenn der Song keinen von beiden hat.
+ */
+export function previewSourceOf(song: Pick<Song, 'appleMusicUrl' | 'youtubeUrl' | 'youtubeMusicUrl'>): PreviewSource | null {
+  if (song.appleMusicUrl !== null && extractAppleTrackId(song.appleMusicUrl) !== null) {
+    return { appleMusicUrl: song.appleMusicUrl };
+  }
+  const videoId = youtubeIdOf(song);
+  return videoId !== null ? { videoId } : null;
+}
+
 /**
  * Adresse der Suche auf einer Plattform. `storefront` ist der Ländercode des
  * Apple-Music-Katalogs („de“); ohne ihn landet die Suche im US-Katalog.

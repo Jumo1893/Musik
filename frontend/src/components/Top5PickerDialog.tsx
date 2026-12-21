@@ -1,5 +1,6 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
+import { stopPreview } from '../lib/preview.ts';
 import {
   hasRoom,
   nextTarget,
@@ -14,6 +15,7 @@ import {
 import { filterSongs } from '../lib/songs.ts';
 import type { Song, SongRanking, Top5Week } from '../types.ts';
 import { Modal } from './Modal.tsx';
+import { SongPreviewButton, SongPreviewVideo } from './PreviewPlayer.tsx';
 import { Artwork } from './ui.tsx';
 
 /** Mehr Zeilen zeigt die Auswahl nicht auf einmal – die Suche grenzt ein. */
@@ -83,7 +85,11 @@ export function Top5PickerDialog({
     }.`;
   })();
 
+  // Was hier läuft, endet mit dem Dialog und beim Wählen – dann verschwindet die Zeile samt Knopf.
+  useEffect(() => stopPreview, []);
+
   function add(song: Song) {
+    stopPreview();
     onAdd(song.id, shown);
     setTarget(nextTarget(shown));
   }
@@ -155,13 +161,14 @@ export function Top5PickerDialog({
           {entries.slice(0, VISIBLE_LIMIT).map((entry) => {
             const origin = originOf(entry, previousLabel);
             return (
-              <li key={entry.song.id} className="picker-row">
+              <li key={entry.song.id} className="picker-row top5-picker-row">
                 <Artwork url={entry.song.artworkUrl} size={36} />
                 <span className="picker-text">
                   <span className="picker-title">{entry.song.title}</span>
                   <span className="song-sub">{entry.song.artist}</span>
                   {origin && <span className="top5-origin">{origin}</span>}
                 </span>
+                <SongPreviewButton song={entry.song} />
                 <button
                   type="button"
                   className="button button-small"
@@ -172,6 +179,7 @@ export function Top5PickerDialog({
                   <Plus size={14} aria-hidden />
                   Wählen
                 </button>
+                <SongPreviewVideo song={entry.song} />
               </li>
             );
           })}

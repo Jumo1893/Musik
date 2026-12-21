@@ -4384,7 +4384,7 @@ code {
   gap: 8px;
 }
 
-/* Rangliste: Platz samt Bewegung, Cover, Titel, Knöpfe */
+/* Rangliste: Platz samt Bewegung, Cover, Titel, Reinhören, Knöpfe zum Verschieben */
 .top5-list {
   display: flex;
   flex-direction: column;
@@ -4395,7 +4395,7 @@ code {
 
 .top5-row {
   display: grid;
-  grid-template-columns: 56px 48px minmax(0, 1fr) auto;
+  grid-template-columns: 56px 48px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
   min-height: 64px;
@@ -4411,8 +4411,37 @@ code {
   min-height: 56px;
 }
 
-.top5-row .artwork {
+/* Feste Spalten: So stehen die Pfeile auch bei Songs ohne Hörprobe genau untereinander. */
+.top5-row .top5-place {
+  grid-area: 1 / 1;
+}
+
+.top5-row .artwork,
+.top5-row .top5-free-cover {
+  grid-area: 1 / 2;
   justify-self: center;
+}
+
+.top5-row .top5-text {
+  grid-area: 1 / 3;
+}
+
+.top5-row .preview-button {
+  grid-area: 1 / 4;
+  margin: 0;
+}
+
+.top5-row .row-actions {
+  grid-area: 1 / 5;
+}
+
+.top5-row-free .button {
+  grid-area: 1 / 4 / auto / -1;
+}
+
+.top5-row .youtube-embed,
+.top5-picker-row .youtube-embed {
+  grid-column: 1 / -1;
 }
 
 .top5-place {
@@ -4554,6 +4583,28 @@ code {
   font-weight: 600;
 }
 
+.top5-picker-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 32px auto;
+}
+
+.top5-picker-row .artwork {
+  grid-area: 1 / 1;
+}
+
+.top5-picker-row .picker-text {
+  grid-area: 1 / 2;
+}
+
+.top5-picker-row .preview-button {
+  grid-area: 1 / 3;
+  margin: 0;
+}
+
+.top5-picker-row .button {
+  grid-area: 1 / 4;
+}
+
 /* Verlauf: die Top 5 der anderen Wochen */
 .top5-history h2 {
   margin: 0 0 12px;
@@ -4648,8 +4699,42 @@ code {
   }
 
   .top5-row {
-    grid-template-columns: 44px 40px minmax(0, 1fr) auto;
-    gap: 8px;
+    grid-template-columns: 44px 40px minmax(0, 1fr) 0 auto;
+    column-gap: 8px;
+  }
+
+  .top5-row .row-actions {
+    margin-left: -8px;
+  }
+
+  .top5-picker-row {
+    grid-template-columns: 36px minmax(0, 1fr) 0 auto;
+    column-gap: 8px;
+  }
+
+  /* Neben Titel und Pfeilen ist kein Platz: Der Knopf zum Reinhören liegt auf dem Cover. Zu sehen
+     ist nur der Kreis, tippen lässt sich auf das ganze Cover. */
+  :is(.top5-row, .top5-picker-row) .preview-button,
+  :is(.top5-row, .top5-picker-row) .preview-button:hover:not(:disabled) {
+    justify-self: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 6px;
+    background: radial-gradient(circle, var(--disc, rgb(0 0 0 / 0.62)) 13px, transparent 14px);
+    color: #ffffff;
+  }
+
+  .top5-row .preview-button {
+    grid-column: 2;
+  }
+
+  .top5-picker-row .preview-button {
+    grid-column: 1;
+  }
+
+  :is(.top5-row, .top5-picker-row) .preview-button-active {
+    --disc: var(--accent);
   }
 
   .top5-row .artwork,

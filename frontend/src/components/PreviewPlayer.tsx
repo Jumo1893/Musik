@@ -1,61 +1,27 @@
-// Reinhören im Song-Dialog: die 30-Sekunden-Hörprobe von Apple oder der eingebettete
-// YouTube-Player. Abgespielt wird direkt von Apple bzw. YouTube, nichts wird gespeichert.
-// Es läuft immer nur eine Hörprobe; eine neue hält die alte an.
+// Knöpfe zum Reinhören – im Song-Dialog, beim Vergleichen und in den Top 5: die
+// 30-Sekunden-Hörprobe von Apple oder der eingebettete YouTube-Player. Was gerade läuft,
+// hält lib/preview.ts fest.
 
 import { useState, useSyncExternalStore } from 'react';
 import { Pause, Play, X } from 'lucide-react';
 import { api, errorMessage } from '../api.ts';
+import { previewSourceOf } from '../lib/links.ts';
+import {
+  findAndPlayPreview,
+  knownPreview,
+  openPreviewVideo,
+  playingPreview,
+  stopPreview,
+  subscribePreview,
+  togglePreview,
+  togglePreviewVideo,
+} from '../lib/preview.ts';
+import type { Song } from '../types.ts';
 
-let audio: HTMLAudioElement | null = null;
-let playing: string | null = null;
-const listeners = new Set<() => void>();
-
-function setPlaying(url: string | null) {
-  playing = url;
-  for (const listener of listeners) listener();
-}
-
-function player(): HTMLAudioElement {
-  if (!audio) {
-    audio = new Audio();
-    audio.preload = 'none';
-    audio.addEventListener('ended', () => setPlaying(null));
-    audio.addEventListener('error', () => setPlaying(null));
-  }
-  return audio;
-}
-
-/** Spielt eine Hörprobe ab; läuft sie schon, hält ein zweiter Aufruf sie an. */
-export function togglePreview(url: string): void {
-  if (playing === url) {
-    stopPreview();
-    return;
-  }
-  const element = player();
-  element.src = url;
-  setPlaying(url);
-  element.play().catch(() => {
-    if (playing === url) setPlaying(null);
-  });
-}
-
-/** Hält die laufende Hörprobe an (etwa beim Schließen des Dialogs). */
-export function stopPreview(): void {
-  if (audio) {
-    audio.pause();
-    audio.removeAttribute('src');
-  }
-  if (playing !== null) setPlaying(null);
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-/** Adresse der Hörprobe, die gerade läuft. */
-function usePlayingPreview(): string | null {
-  return useSyncExternalStore(subscribe, () => playing);
+/** Fragt die Hörprobe über die Track-ID aus dem Apple-Music-Link ab. */
+async function lookupPreview(appleMusicUrl: string): Promise<string | null> {
+  const found = await api.lookupLink(appleMusicUrl);
+  return found.kind === 'apple' ? found.result.previewUrl : null;
 }
 
 interface PreviewButtonProps {
@@ -69,11 +35,12 @@ interface PreviewButtonProps {
 
 /** Knopf zum Anhören der Hörprobe von Apple. */
 export function PreviewButton({ url, appleMusicUrl, label, compact = false }: PreviewButtonProps) {
-  const current = usePlayingPreview();
-  const [resolved, setResolved] = useState<string | null>(null);
-  const [state, setState] = useState<'idle' | 'loading' | 'missing' | 'error'>('idle');
-  const previewUrl = url ?? resolved;
-  const active = previewUrl !== null && current === previewUrl;
+  const current = useSyncExternalStore(subscribePreview, playingPreview);
+  const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
+  // undefined: noch nicht gesucht; null: gesucht, aber Apple hat keine
+  const previewUrl = url ?? (appleMusicUrl ? knownPreview(appleMusicUrl) : undefined);
+  const missing = previewUrl === null;
+  const active = !!previewUrl && current === previewUrl;
 
   async function click() {
     if (previewUrl) {
@@ -83,29 +50,21 @@ export function PreviewButton({ url, appleMusicUrl, label, compact = false }: Pr
     if (!appleMusicUrl) return;
     setState('loading');
     try {
-      const found = await api.lookupLink(appleMusicUrl);
-      const preview = found.kind === 'apple' ? found.result.previewUrl : null;
-      if (!preview) {
-        setState('missing');
-        return;
-      }
-      setResolved(preview);
+      await findAndPlayPreview(appleMusicUrl, lookupPreview);
       setState('idle');
-      togglePreview(preview);
     } catch (err) {
       console.warn('Hörprobe nicht gefunden:', errorMessage(err));
       setState('error');
     }
   }
 
-  const title =
-    state === 'missing'
-      ? 'Für diesen Song gibt es bei Apple keine Hörprobe.'
-      : state === 'error'
-        ? 'Die Hörprobe ließ sich gerade nicht laden.'
-        : active
-          ? 'Hörprobe anhalten'
-          : 'Hörprobe von Apple Music anhören (30 Sekunden)';
+  const title = missing
+    ? 'Für diesen Song gibt es bei Apple keine Hörprobe.'
+    : state === 'error'
+      ? 'Die Hörprobe ließ sich gerade nicht laden.'
+      : active
+        ? 'Hörprobe anhalten'
+        : 'Hörprobe von Apple Music anhören (30 Sekunden)';
   return (
     <button
       type="button"
@@ -113,7 +72,7 @@ export function PreviewButton({ url, appleMusicUrl, label, compact = false }: Pr
       aria-label={`${active ? 'Hörprobe anhalten' : 'Hörprobe anhören'}: ${label}`}
       aria-pressed={active}
       title={title}
-      disabled={state === 'loading' || state === 'missing'}
+      disabled={state === 'loading' || missing}
       onClick={(event) => {
         // In der Trefferliste soll der Klick nicht den Treffer übernehmen.
         event.stopPropagation();
@@ -121,9 +80,44 @@ export function PreviewButton({ url, appleMusicUrl, label, compact = false }: Pr
       }}
     >
       {active ? <Pause size={compact ? 14 : 16} aria-hidden /> : <Play size={compact ? 14 : 16} aria-hidden />}
-      {!compact && (state === 'loading' ? 'Lade …' : state === 'missing' ? 'Keine Hörprobe' : active ? 'Anhalten' : 'Anhören')}
+      {!compact && (state === 'loading' ? 'Lade …' : missing ? 'Keine Hörprobe' : active ? 'Anhalten' : 'Anhören')}
     </button>
   );
+}
+
+/**
+ * Reinhören in einen Song der Bibliothek, als runder Knopf für Listen: die Hörprobe von Apple,
+ * sonst das YouTube-Video, das dann `SongPreviewVideo` zeigt. Ohne beides gibt es keinen Knopf.
+ */
+export function SongPreviewButton({ song }: { song: Song }) {
+  const openVideo = useSyncExternalStore(subscribePreview, openPreviewVideo);
+  const source = previewSourceOf(song);
+  if (!source) return null;
+  const label = `${song.title} von ${song.artist}`;
+  if ('appleMusicUrl' in source) {
+    return <PreviewButton url={null} appleMusicUrl={source.appleMusicUrl} label={label} compact />;
+  }
+  const open = openVideo === source.videoId;
+  return (
+    <button
+      type="button"
+      className={`preview-button preview-button-compact ${open ? 'preview-button-active' : ''}`}
+      aria-label={`${open ? 'Video schließen' : 'Video abspielen'}: ${label}`}
+      aria-expanded={open}
+      title={open ? 'Video schließen' : 'Video von YouTube abspielen'}
+      onClick={() => togglePreviewVideo(source.videoId)}
+    >
+      {open ? <X size={14} aria-hidden /> : <Play size={14} aria-hidden />}
+    </button>
+  );
+}
+
+/** Der YouTube-Player zu `SongPreviewButton`, solange das Video dieses Songs offen ist. */
+export function SongPreviewVideo({ song }: { song: Song }) {
+  const openVideo = useSyncExternalStore(subscribePreview, openPreviewVideo);
+  const source = previewSourceOf(song);
+  if (!source || !('videoId' in source) || openVideo !== source.videoId) return null;
+  return <YoutubeEmbed videoId={source.videoId} title={`${song.title} von ${song.artist}`} onClose={stopPreview} />;
 }
 
 /**

@@ -24,6 +24,7 @@ import {
   extractAppleTrackId,
   extractYoutubeId,
   looksLikeLink,
+  previewSourceOf,
   searchUrl,
   streamingLinks,
   youtubeQueueUrl,
@@ -260,6 +261,20 @@ describe('Streaming-Links', () => {
     const many = Array.from({ length: 80 }, (_, index) => `video${String(index).padStart(6, '0')}`);
     const url = new URL(youtubeQueueUrl(many)!);
     expect(url.searchParams.get('video_ids')!.split(',')).toHaveLength(YOUTUBE_QUEUE_LIMIT);
+  });
+
+  test('zum Reinhören gilt die Hörprobe von Apple vor dem YouTube-Video', () => {
+    const links = { appleMusicUrl: null, youtubeUrl: null, youtubeMusicUrl: null };
+    const appleMusicUrl = 'https://music.apple.com/de/album/hurt/1440811595?i=1440811605';
+    const youtubeUrl = 'https://youtu.be/8AHCfZTRGiI';
+    expect(previewSourceOf({ ...links, appleMusicUrl, youtubeUrl })).toEqual({ appleMusicUrl });
+    // Ein Album-Link führt zu keinem einzelnen Song, dann zählt das Video.
+    const album = 'https://music.apple.com/de/album/american-iv/1440811595';
+    expect(previewSourceOf({ ...links, appleMusicUrl: album, youtubeUrl })).toEqual({ videoId: '8AHCfZTRGiI' });
+    expect(previewSourceOf({ ...links, youtubeMusicUrl: 'https://music.youtube.com/watch?v=8AHCfZTRGiI' })).toEqual({
+      videoId: '8AHCfZTRGiI',
+    });
+    expect(previewSourceOf(links)).toBeNull();
   });
 });
 

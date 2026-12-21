@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, CopyPlus, Plus, Trash2, Trophy, X } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { ConfirmDialog } from '../components/Modal.tsx';
+import { SongPreviewButton, SongPreviewVideo } from '../components/PreviewPlayer.tsx';
 import { Top5PickerDialog } from '../components/Top5PickerDialog.tsx';
 import { Artwork, EmptyState, ErrorNote, LoadingNote, PageHeader } from '../components/ui.tsx';
+import { previewSourceOf } from '../lib/links.ts';
+import { stopPreview, stopPreviewOf } from '../lib/preview.ts';
 import {
   describeMovement,
   hasRoom,
@@ -87,6 +90,8 @@ function WeekView({ shown, currentWeek, weeks, songs }: WeekViewProps) {
   const rankings = useRankingBySong();
   const [picking, setPicking] = useState<Top5Target | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  // Die Hörprobe endet beim Wechsel der Woche und beim Verlassen der Seite.
+  useEffect(() => stopPreview, []);
 
   const stored = weeks.find((week) => week.weekStart === shown);
   // Eben gelöschte Songs fallen heraus, bis die Liste neu geladen ist.
@@ -138,7 +143,10 @@ function WeekView({ shown, currentWeek, weeks, songs }: WeekViewProps) {
         downLabel={index === ranking.length - 1 ? null : index === TOP5_SIZE - 1 ? 'Zu den Honorable Mentions' : 'Nach unten'}
         onUp={() => update(moveSong(lists, songId, -1))}
         onDown={() => update(moveSong(lists, songId, 1))}
-        onRemove={() => update(removeSong(lists, songId))}
+        onRemove={() => {
+          stopPreviewOf(previewSourceOf(song));
+          update(removeSong(lists, songId));
+        }}
       />
     );
   }
@@ -323,7 +331,7 @@ interface RankRowProps {
   onRemove: () => void;
 }
 
-/** Ein Song der Rangliste: Platz, Bewegung, Cover und Knöpfe zum Verschieben */
+/** Ein Song der Rangliste: Platz, Bewegung, Cover, Reinhören und Knöpfe zum Verschieben */
 function RankRow({ song, place, movement, weekCount, upLabel, downLabel, onUp, onDown, onRemove }: RankRowProps) {
   return (
     <li className={`top5-row ${place === 1 ? 'top5-row-first' : ''} ${place === null ? 'top5-row-mention' : ''}`}>
@@ -348,6 +356,7 @@ function RankRow({ song, place, movement, weekCount, upLabel, downLabel, onUp, o
           </span>
         )}
       </span>
+      <SongPreviewButton song={song} />
       <span className="row-actions">
         <button
           type="button"
@@ -373,6 +382,7 @@ function RankRow({ song, place, movement, weekCount, upLabel, downLabel, onUp, o
           <X size={16} aria-hidden />
         </button>
       </span>
+      <SongPreviewVideo song={song} />
     </li>
   );
 }

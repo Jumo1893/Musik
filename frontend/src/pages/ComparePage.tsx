@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, Play, Scale, Undo2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { api, errorMessage } from '../api.ts';
-import { PreviewButton, stopPreview, YoutubeEmbed } from '../components/PreviewPlayer.tsx';
+import { PreviewButton, YoutubeEmbed } from '../components/PreviewPlayer.tsx';
 import { SongFormDialog } from '../components/SongFormDialog.tsx';
 import { Artwork, EmptyState, ErrorNote, LoadingNote, PageHeader, Stars } from '../components/ui.tsx';
 import { formatCount, formatDecimal } from '../lib/format.ts';
 import { extractAppleTrackId, extractYoutubeId } from '../lib/links.ts';
+import { stopPreview } from '../lib/preview.ts';
 import {
   compareActionForKey,
   describeSuggestion,

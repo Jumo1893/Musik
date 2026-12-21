@@ -5,6 +5,7 @@ import { api, ApiError, errorMessage, existingSongIdOf } from '../api.ts';
 import { formatDuration, formatLongDate, parseDuration } from '../lib/format.ts';
 import { extractAppleTrackId, extractYoutubeId, PLATFORMS, searchUrl, youtubeVideoUrl, type Platform } from '../lib/links.ts';
 import { sameGenres, type GenreIndex } from '../lib/genres.ts';
+import { stopPreview } from '../lib/preview.ts';
 import { duplicateFinder, sameSong, type Duplicate } from '../lib/songMatching.ts';
 import { addGenre, distinctGenres, genreKey } from '../lib/songs.ts';
 import { librarySuggestions, type ScaleHint } from '../lib/suggestions.ts';
@@ -36,7 +37,7 @@ import { GenrePicker } from './GenrePicker.tsx';
 import { MoodField } from './MoodField.tsx';
 import { ConfirmDialog, Modal } from './Modal.tsx';
 import { OnlineSearch, type PickExtras } from './OnlineSearch.tsx';
-import { PreviewButton, stopPreview, YoutubeEmbed } from './PreviewPlayer.tsx';
+import { PreviewButton, YoutubeEmbed } from './PreviewPlayer.tsx';
 import {
   Artwork,
   ChipToggle,
