@@ -61,6 +61,7 @@ import {
   removeSong,
   shownTarget,
   splitRanking,
+  suggestFrom,
   targetIndex,
   top5Path,
   weeksInTop,
@@ -1199,14 +1200,16 @@ describe('Top 5', () => {
     // Ohne frühere Woche wäre jeder Song neu – dann keine Abzeichen.
     expect(movementOf(1, now, [])).toBeNull();
 
-    expect(describeMovement({ kind: 'up', places: 2 }, 'KW 47')).toEqual({
+    expect(describeMovement({ kind: 'up', places: 2 }, 'in KW 47')).toEqual({
       badge: '▲ 2',
       label: '2 Plätze höher als in KW 47',
       tone: 'up',
     });
-    expect(describeMovement({ kind: 'down', places: 1 }, 'KW 47').label).toBe('Einen Platz tiefer als in KW 47');
-    expect(describeMovement({ kind: 'new' }, 'KW 47').badge).toBe('Neu');
-    expect(describeMovement({ kind: 'back' }, 'KW 47').badge).toBe('Wieder da');
+    expect(describeMovement({ kind: 'down', places: 1 }, 'im November 2026').label).toBe('Einen Platz tiefer als im November 2026');
+    expect(describeMovement({ kind: 'same' }, '2025').label).toBe('Wie 2025');
+    expect(describeMovement({ kind: 'dropped' }, 'in KW 47').label).toBe('Abgerutscht – in KW 47 noch in den Top 5');
+    expect(describeMovement({ kind: 'new' }, 'in KW 47').badge).toBe('Neu');
+    expect(describeMovement({ kind: 'back' }, 'in KW 47').badge).toBe('Wieder da');
   });
 
   test('zählt die Wochen in den Top 5 bis zur angezeigten', () => {
@@ -1216,7 +1219,7 @@ describe('Top 5', () => {
     expect(weeksInTop(3, weeks, '2026-11-23')).toBe(0);
   });
 
-  test('die Auswahl bietet erst die Woche davor, dann alle nach Bewertung samt Platz', () => {
+  test('die Auswahl bietet erst die Vorschläge, dann alle nach Bewertung samt Platz', () => {
     const lastWeekMention = song({ title: 'Vorwoche HM', rating: 2 });
     const lastWeekFirst = song({ title: 'Vorwoche 1', rating: 3 });
     const chosen = song({ title: 'Schon gewählt', rating: 5 });
@@ -1232,7 +1235,7 @@ describe('Top 5', () => {
 
     const entries = pickerEntries([good, unrated, lastWeekMention, best, chosen, better, lastWeekFirst], {
       chosen: { top: [chosen.id], mentions: [] },
-      previous,
+      suggestions: suggestFrom(previous, 'KW 47'),
       rankings,
     });
     expect(entries.map((entry) => entry.song.title)).toEqual([
@@ -1243,10 +1246,12 @@ describe('Top 5', () => {
       'Vier Sterne',
       'Ohne Sterne',
     ]);
-    expect(entries.map((entry) => entry.before)).toEqual([1, 'mention', null, null, null, null]);
-    expect(pickerEntries([good, best], { chosen: { top: [], mentions: [] }, previous: null }).map((entry) => entry.before)).toEqual([
-      null,
-      null,
+    expect(entries.map((entry) => entry.hint)).toEqual(['KW 47: Platz 1', 'KW 47: Honorable Mention', null, null, null, null]);
+    // Ohne Vorschläge zählt nur die Bewertung.
+    const plain = pickerEntries([good, best], { chosen: { top: [], mentions: [] }, suggestions: [] });
+    expect(plain.map((entry) => [entry.song.title, entry.hint])).toEqual([
+      ['Fünf Sterne', null],
+      ['Vier Sterne', null],
     ]);
   });
 });

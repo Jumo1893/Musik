@@ -2,7 +2,7 @@
 // einheitlich zu NULL, damit in der Datenbank nie leere Zeichenketten landen.
 
 import * as z from 'zod';
-import { isCalendarDate, isMonday } from './services/weeks.ts';
+import { isCalendarDate, isMonday, isPeriodStart, PERIOD_KINDS } from './services/weeks.ts';
 import { VIDEO_ID_PATTERN } from './services/youtubeIds.ts';
 
 z.config(z.locales.de());
@@ -304,7 +304,20 @@ export const top5WeekParamsSchema = z.object({
     .refine(isMonday, 'Eine Woche beginnt am Montag – bitte das Datum ihres Montags angeben.'),
 });
 
-/** Top 5 einer Woche: Platz 1 bis 5 in dieser Reihenfolge, dazu die Honorable Mentions. */
+const PERIOD_FORMAT = 'Bitte den Zeitraum als Datum seines ersten Tages angeben, etwa 2026-10-01.';
+
+/** Zeitraum der Top 5 mit seinem ersten Tag (Pfad: PUT /api/top5/periods/quarter/2026-10-01) */
+export const top5PeriodParamsSchema = z
+  .object({
+    kind: z.enum(PERIOD_KINDS, { error: 'Bitte als Zeitraum month, quarter oder year angeben.' }),
+    start: z.string({ error: PERIOD_FORMAT }).refine(isCalendarDate, PERIOD_FORMAT),
+  })
+  .refine(({ kind, start }) => isPeriodStart(kind, start), {
+    message: 'An diesem Tag beginnt kein solcher Zeitraum – bitte den ersten Tag angeben, etwa 2026-10-01.',
+    path: ['start'],
+  });
+
+/** Top 5 einer Woche oder eines Zeitraums: Platz 1 bis 5 in dieser Reihenfolge, dazu die Honorable Mentions. */
 export const top5InputSchema = z
   .object({
     top: z

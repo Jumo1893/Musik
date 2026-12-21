@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api } from './api.ts';
 import { GenreIndex } from './lib/genres.ts';
+import type { Top5Lists } from './lib/top5.ts';
 import type {
   Category,
   CategoryGenreConversion,
@@ -20,6 +21,7 @@ import type {
   Song,
   SongInput,
   SongRanking,
+  Top5Period,
   Top5Week,
 } from './types.ts';
 
@@ -34,6 +36,7 @@ export const queryKeys = {
   ranking: ['ranking'],
   settings: ['settings'],
   top5: ['top5'],
+  top5Periods: ['top5-periods'],
 } as const;
 
 /**
@@ -145,33 +148,60 @@ export function useTop5Weeks() {
   return useQuery({ queryKey: queryKeys.top5, queryFn: api.top5.list });
 }
 
+/** Von Hand angepasste Top 5 für Monat, Quartal und Jahr, der jüngste Zeitraum zuerst */
+export function useTop5Periods() {
+  return useQuery({ queryKey: queryKeys.top5Periods, queryFn: api.top5.periods });
+}
+
 /**
- * Speichert die Top 5 einer Woche und zeigt das Ergebnis sofort an, damit Umsortieren flüssig
+ * Speichert eine Liste der Top 5 und zeigt das Ergebnis sofort an, damit Umsortieren flüssig
  * bleibt. Die Anfragen laufen nacheinander (scope), damit beim schnellen Klicken die letzte
  * Änderung gewinnt; neu geladen wird erst nach der letzten, sonst sprängen die Zeilen kurz zurück.
  * Schlägt das Speichern fehl, zeigt das Neuladen wieder den gespeicherten Stand.
  */
-export function useSaveTop5Week() {
+function useSaveTop5List<T extends Top5Lists>(
+  queryKey: readonly [string],
+  save: (entry: T) => Promise<T>,
+  isSame: (a: T, b: T) => boolean,
+  startOf: (entry: T) => string,
+) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationKey: queryKeys.top5,
-    scope: { id: 'top5' },
-    mutationFn: api.top5.save,
-    onMutate: async (week: Top5Week) => {
-      await queryClient.cancelQueries({ queryKey: queryKeys.top5 });
-      queryClient.setQueryData<Top5Week[]>(queryKeys.top5, (weeks = []) => {
-        const others = weeks.filter((candidate) => candidate.weekStart !== week.weekStart);
-        const chosen = week.top.length + week.mentions.length > 0 ? [week] : [];
-        return [...others, ...chosen].sort((a, b) => b.weekStart.localeCompare(a.weekStart));
+    mutationKey: queryKey,
+    scope: { id: queryKey[0] },
+    mutationFn: save,
+    onMutate: async (entry: T) => {
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData<T[]>(queryKey, (entries = []) => {
+        const others = entries.filter((candidate) => !isSame(candidate, entry));
+        // Ohne Songs gibt es den Eintrag nicht mehr, wie auf dem Server.
+        const chosen = entry.top.length + entry.mentions.length > 0 ? [entry] : [];
+        return [...others, ...chosen].sort((a, b) => startOf(b).localeCompare(startOf(a)));
       });
     },
     onSettled: () => {
-      if (queryClient.isMutating({ mutationKey: queryKeys.top5 }) === 1) {
-        return queryClient.invalidateQueries({ queryKey: queryKeys.top5 });
-      }
+      if (queryClient.isMutating({ mutationKey: queryKey }) === 1) return queryClient.invalidateQueries({ queryKey });
       return undefined;
     },
   });
+}
+
+export function useSaveTop5Week() {
+  return useSaveTop5List<Top5Week>(
+    queryKeys.top5,
+    api.top5.save,
+    (a, b) => a.weekStart === b.weekStart,
+    (week) => week.weekStart,
+  );
+}
+
+export function useSaveTop5Period() {
+  return useSaveTop5List<Top5Period>(
+    queryKeys.top5Periods,
+    api.top5.savePeriod,
+    (a, b) => a.kind === b.kind && a.start === b.start,
+    (period) => period.start,
+  );
 }
 
 export function useCategories() {

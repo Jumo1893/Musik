@@ -1,11 +1,14 @@
 import { Router } from 'express';
 import { withTransaction, type Pool } from '../db.ts';
 import { HttpError } from '../errors.ts';
-import { top5InputSchema, top5WeekParamsSchema } from '../schemas.ts';
-import { listTop5Weeks, saveTop5Week } from '../services/top5Store.ts';
-import { latestWeekStart } from '../services/weeks.ts';
+import { top5InputSchema, top5PeriodParamsSchema, top5WeekParamsSchema } from '../schemas.ts';
+import { listTop5Periods, listTop5Weeks, saveTop5Period, saveTop5Week } from '../services/top5Store.ts';
+import { latestWeekStart, periodOfWeek } from '../services/weeks.ts';
 
-/** Top 5 der Woche: jede Woche fünf Lieblingssongs in einer Reihenfolge, dazu Honorable Mentions. */
+/**
+ * Top 5: jede Woche fünf Lieblingssongs in einer Reihenfolge, dazu Honorable Mentions. Die Top 5 für
+ * Monat, Quartal und Jahr rechnet die Oberfläche aus den Wochen; gespeichert werden nur Anpassungen.
+ */
 export function top5Router(pool: Pool): Router {
   const router = Router();
 
@@ -22,6 +25,22 @@ export function top5Router(pool: Pool): Router {
     }
     const input = top5InputSchema.parse(req.body);
     res.json(await withTransaction(pool, (client) => saveTop5Week(client, week, input)));
+  });
+
+  // Von Hand angepasste Monate, Quartale und Jahre, der jüngste Zeitraum zuerst.
+  router.get('/periods', async (_req, res) => {
+    res.json(await listTop5Periods(pool));
+  });
+
+  // PUT /api/top5/periods/month/2026-11-01 – ersetzt die Anpassung; mit leeren Listen gilt wieder
+  // die Auswertung der Wochen.
+  router.put('/periods/:kind/:start', async (req, res) => {
+    const period = top5PeriodParamsSchema.parse(req.params);
+    if (period.start > periodOfWeek(period.kind, latestWeekStart(new Date()))) {
+      throw new HttpError(400, 'Dieser Zeitraum hat noch nicht begonnen.');
+    }
+    const input = top5InputSchema.parse(req.body);
+    res.json(await withTransaction(pool, (client) => saveTop5Period(client, period, input)));
   });
 
   return router;

@@ -104,6 +104,17 @@ export interface Top5Week {
   mentions: number[];
 }
 
+/** Von Hand angepasste Top 5 eines Monats, Quartals oder Jahres; ohne sie gilt die Auswertung der Wochen. */
+export interface Top5Period {
+  kind: 'month' | 'quarter' | 'year';
+  /** Erster Tag des Zeitraums, etwa „2026-10-01“ */
+  start: string;
+  /** Platz 1 bis 5 in dieser Reihenfolge */
+  top: number[];
+  /** Knapp nicht in den Top 5, in dieser Reihenfolge */
+  mentions: number[];
+}
+
 /** Eintrag der Merkliste: ein Song, der später erfasst werden soll. */
 export interface NotedSong {
   id: number;

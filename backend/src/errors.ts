@@ -49,7 +49,11 @@ function fromDatabaseError(err: pg.DatabaseError): HttpError | null {
       if (err.constraint === 'song_categories_category_id_fkey') {
         return new HttpError(400, 'Mindestens eine der gewählten Kategorien gibt es nicht mehr.');
       }
-      if (err.constraint === 'playlist_songs_song_id_fkey' || err.constraint === 'top5_songs_song_id_fkey') {
+      if (
+        err.constraint === 'playlist_songs_song_id_fkey' ||
+        err.constraint === 'top5_songs_song_id_fkey' ||
+        err.constraint === 'top5_period_songs_song_id_fkey'
+      ) {
         return new HttpError(400, 'Mindestens einen der Songs gibt es nicht mehr.');
       }
       if (err.constraint === 'comparisons_left_song_id_fkey' || err.constraint === 'comparisons_right_song_id_fkey') {

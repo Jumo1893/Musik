@@ -11,6 +11,7 @@ import { ReleaseYearsPage } from './pages/ReleaseYearsPage.tsx';
 import { SongsPage } from './pages/SongsPage.tsx';
 import { StatsPage } from './pages/StatsPage.tsx';
 import { Top5Page } from './pages/Top5Page.tsx';
+import { Top5PeriodPage } from './pages/Top5PeriodPage.tsx';
 import { YoutubeImportPage } from './pages/YoutubeImportPage.tsx';
 import { YoutubePage } from './pages/YoutubePage.tsx';
 
@@ -33,6 +34,9 @@ export function App() {
         <Route path="vergleichen" element={<ComparePage />} />
         <Route path="top5" element={<Top5Page />} />
         <Route path="top5/:week" element={<Top5Page />} />
+        <Route path="top5/monat/:period?" element={<Top5PeriodPage kind="month" />} />
+        <Route path="top5/quartal/:period?" element={<Top5PeriodPage kind="quarter" />} />
+        <Route path="top5/jahr/:period?" element={<Top5PeriodPage kind="year" />} />
         <Route path="kategorien" element={<CategoriesPage />} />
         <Route path="playlists" element={<PlaylistsPage />} />
         <Route path="playlists/neu" element={<GeneratorPage />} />

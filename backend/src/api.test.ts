@@ -715,6 +715,69 @@ describe('API', { skip: unavailable ?? false }, () => {
       const [stored] = (await api('GET', '/api/top5')).body;
       assert.ok(orders.some((top) => JSON.stringify(top) === JSON.stringify(stored.top)), JSON.stringify(stored));
     });
+
+    test('speichert angepasste Monate, Quartale und Jahre getrennt von den Wochen', async () => {
+      const [a, b, c, d, e, f] = await createSongs(6);
+      const adjust = (kind: string, start: string, body: unknown) => api('PUT', `/api/top5/periods/${kind}/${start}`, body);
+      assert.deepEqual(await api('GET', '/api/top5/periods'), { status: 200, body: [] });
+      await save('2026-11-23', { top: [a, b, c] });
+
+      const month = await adjust('month', '2026-11-01', { top: [b, a, c, d, e], mentions: [f] });
+      assert.equal(month.status, 200, JSON.stringify(month.body));
+      assert.deepEqual(month.body, { kind: 'month', start: '2026-11-01', top: [b, a, c, d, e], mentions: [f] });
+      // Januar, 1. Quartal und Jahr beginnen am selben Tag und bleiben trotzdem getrennt.
+      await adjust('month', '2026-01-01', { top: [a] });
+      await adjust('quarter', '2026-01-01', { top: [b] });
+      await adjust('year', '2026-01-01', { top: [c], mentions: [] });
+
+      assert.deepEqual((await api('GET', '/api/top5/periods')).body, [
+        { kind: 'month', start: '2026-11-01', top: [b, a, c, d, e], mentions: [f] },
+        { kind: 'month', start: '2026-01-01', top: [a], mentions: [] },
+        { kind: 'quarter', start: '2026-01-01', top: [b], mentions: [] },
+        { kind: 'year', start: '2026-01-01', top: [c], mentions: [] },
+      ]);
+      // Die Wochen bleiben, wie sie sind.
+      assert.deepEqual((await api('GET', '/api/top5')).body, [{ weekStart: '2026-11-23', top: [a, b, c], mentions: [] }]);
+
+      // Ein gelöschter Song verschwindet auch hier; die übrigen bleiben in ihrem Teil der Liste.
+      assert.equal((await api('DELETE', `/api/songs/${a}`)).status, 204);
+      const [november, ...rest] = (await api('GET', '/api/top5/periods')).body;
+      assert.deepEqual(november, { kind: 'month', start: '2026-11-01', top: [b, c, d, e], mentions: [f] });
+      assert.deepEqual(rest.map((period: Json) => period.kind), ['quarter', 'year']);
+
+      // Leere Listen verwerfen die Anpassung.
+      assert.deepEqual((await adjust('month', '2026-11-01', { top: [], mentions: [] })).body, {
+        kind: 'month',
+        start: '2026-11-01',
+        top: [],
+        mentions: [],
+      });
+      assert.equal((await api('GET', '/api/top5/periods')).body.length, 2);
+    });
+
+    test('lehnt unsinnige Zeiträume und Listen ab', async () => {
+      const ids = await createSongs(6);
+      const adjust = (path: string, body: unknown) => api('PUT', `/api/top5/periods/${path}`, body);
+
+      const middle = await adjust('month/2026-11-15', { top: [ids[0]] });
+      assert.equal(middle.status, 400);
+      assert.equal(
+        middle.body.fields.start,
+        'An diesem Tag beginnt kein solcher Zeitraum – bitte den ersten Tag angeben, etwa 2026-10-01.',
+      );
+      assert.equal((await adjust('quarter/2026-11-01', { top: [ids[0]] })).status, 400);
+      assert.equal((await adjust('decade/2020-01-01', { top: [ids[0]] })).status, 400);
+
+      const future = await adjust('year/2099-01-01', { top: [ids[0]] });
+      assert.equal(future.status, 400);
+      assert.equal(future.body.error, 'Dieser Zeitraum hat noch nicht begonnen.');
+
+      assert.equal((await adjust('month/2026-11-01', { top: ids })).status, 400);
+      const unknown = await adjust('month/2026-11-01', { top: [ids[0], 999_999] });
+      assert.equal(unknown.status, 400);
+      assert.equal(unknown.body.error, 'Mindestens einen der Songs gibt es nicht mehr.');
+      assert.deepEqual((await api('GET', '/api/top5/periods')).body, []);
+    });
   });
 
   describe('Kategorien', () => {

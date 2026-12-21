@@ -4,7 +4,8 @@
 
 const DAY_MS = 86_400_000;
 
-const MONTHS = [
+/** Monatsnamen, Januar zuerst */
+export const MONTHS = [
   'Januar',
   'Februar',
   'März',
@@ -27,16 +28,24 @@ function fromTime(time: number): string {
   return new Date(time).toISOString().slice(0, 10);
 }
 
+/** Der Kalendertag `days` Tage später; negativ: früher */
+export function addDays(day: string, days: number): string {
+  return fromTime(toTime(day) + days * DAY_MS);
+}
+
+/** Montag der Woche, in der dieser Kalendertag („2026-11-25“) liegt */
+export function mondayOf(day: string): string {
+  return addDays(day, -((new Date(toTime(day)).getUTCDay() + 6) % 7));
+}
+
 /** Montag der Woche, in der `date` liegt – nach dem Kalender des Browsers */
 export function weekStartOf(date: Date): string {
-  const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  const sinceMonday = (new Date(day).getUTCDay() + 6) % 7;
-  return fromTime(day - sinceMonday * DAY_MS);
+  return mondayOf(fromTime(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())));
 }
 
 /** Die Woche `weeks` Wochen später; negativ: früher */
 export function addWeeks(weekStart: string, weeks: number): string {
-  return fromTime(toTime(weekStart) + weeks * 7 * DAY_MS);
+  return addDays(weekStart, weeks * 7);
 }
 
 /** Ein Montag im Format „2026-11-23“? */

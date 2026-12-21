@@ -34,6 +34,7 @@ import type {
   Song,
   SongInput,
   Stats,
+  Top5Period,
   Top5Week,
 } from './types.ts';
 
@@ -177,13 +178,18 @@ export const api = {
     /** Rückgängig: Der Vergleich zählt nicht mehr. */
     remove: (id: number) => request<void>('DELETE', `/comparisons/${id}`),
   },
-  /** Top 5 der Woche samt Honorable Mentions */
+  /** Top 5 der Wochen samt Honorable Mentions, dazu die von Hand angepassten Monate, Quartale und Jahre */
   top5: {
     /** Alle Wochen mit einer Wahl, die jüngste zuerst */
     list: () => request<Top5Week[]>('GET', '/top5'),
     /** Ersetzt die Top 5 einer Woche; leere Listen setzen sie zurück. */
     save: (week: Top5Week) =>
       request<Top5Week>('PUT', `/top5/${week.weekStart}`, { top: week.top, mentions: week.mentions }),
+    /** Alle von Hand angepassten Zeiträume, der jüngste zuerst */
+    periods: () => request<Top5Period[]>('GET', '/top5/periods'),
+    /** Ersetzt die Anpassung eines Zeitraums; mit leeren Listen gilt wieder die Auswertung der Wochen. */
+    savePeriod: (period: Top5Period) =>
+      request<Top5Period>('PUT', `/top5/periods/${period.kind}/${period.start}`, { top: period.top, mentions: period.mentions }),
   },
   categories: {
     list: () => request<Category[]>('GET', '/categories'),

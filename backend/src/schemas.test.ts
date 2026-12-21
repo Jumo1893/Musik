@@ -8,6 +8,7 @@ import {
   playlistInputSchema,
   songInputSchema,
   top5InputSchema,
+  top5PeriodParamsSchema,
   top5WeekParamsSchema,
 } from './schemas.ts';
 
@@ -252,6 +253,31 @@ describe('top5InputSchema', () => {
         'Bitte die Woche als Datum ihres Montags angeben, etwa 2026-11-23.',
       ]);
     }
+  });
+});
+
+describe('top5PeriodParamsSchema', () => {
+  test('Monat, Quartal und Jahr heißen nach ihrem ersten Tag', () => {
+    assert.deepEqual(top5PeriodParamsSchema.parse({ kind: 'quarter', start: '2026-10-01' }), {
+      kind: 'quarter',
+      start: '2026-10-01',
+    });
+    for (const [kind, start] of [
+      ['month', '2026-11-02'],
+      ['quarter', '2026-11-01'],
+      ['year', '2026-10-01'],
+    ]) {
+      assert.deepEqual(messagesOf(() => top5PeriodParamsSchema.parse({ kind, start })), [
+        'An diesem Tag beginnt kein solcher Zeitraum – bitte den ersten Tag angeben, etwa 2026-10-01.',
+      ]);
+    }
+    assert.equal(
+      messagesOf(() => top5PeriodParamsSchema.parse({ kind: 'month', start: 'november' }))[0],
+      'Bitte den Zeitraum als Datum seines ersten Tages angeben, etwa 2026-10-01.',
+    );
+    assert.deepEqual(messagesOf(() => top5PeriodParamsSchema.parse({ kind: 'week', start: '2026-11-23' })), [
+      'Bitte als Zeitraum month, quarter oder year angeben.',
+    ]);
   });
 });
 

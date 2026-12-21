@@ -1,6 +1,7 @@
-// Top 5 der Woche: Bearbeitet wird eine Rangliste – die ersten fünf sind die Top 5, dahinter
-// stehen die Honorable Mentions. Dazu die Bewegungen gegenüber der Woche davor und die
-// Reihenfolge, in der die Auswahl Songs anbietet.
+// Top 5 einer Woche oder eines Zeitraums: Bearbeitet wird eine Rangliste – die ersten fünf sind die
+// Top 5, dahinter stehen die Honorable Mentions. Dazu die Bewegungen gegenüber den Top 5 davor und
+// die Reihenfolge, in der die Auswahl Songs anbietet. Was die Wochen eines Zeitraums ergeben,
+// rechnet top5Periods.ts.
 
 import type { Song, SongRanking, Top5Week } from '../types.ts';
 import { sortSongs } from './songs.ts';
@@ -77,7 +78,7 @@ export function removeSong(lists: Top5Lists, songId: number): Top5Lists {
   return splitRanking(rankingOf(lists).filter((id) => id !== songId));
 }
 
-/** Bewegung eines Songs gegenüber der Woche davor */
+/** Bewegung eines Songs gegenüber den Top 5 davor */
 export type Movement =
   | { kind: 'new' }
   | { kind: 'back' }
@@ -90,11 +91,11 @@ export type Movement =
   | { kind: 'dropped' };
 
 /**
- * Bewegung gegenüber der jüngsten früheren Woche mit einer Wahl (`earlier[0]`). `earlier` enthält
- * alle früheren Wochen, die jüngste zuerst; daran erkennt man, wer wieder dabei ist. Ohne frühere
- * Woche null – dann wäre jeder Song „neu“.
+ * Bewegung gegenüber den jüngsten früheren Top 5 (`earlier[0]`): der Woche, des Monats … davor.
+ * `earlier` enthält alle früheren, die jüngsten zuerst; daran erkennt man, wer wieder dabei ist.
+ * Ohne frühere null – dann wäre jeder Song „neu“.
  */
-export function movementOf(songId: number, lists: Top5Lists, earlier: readonly Top5Week[]): Movement | null {
+export function movementOf(songId: number, lists: Top5Lists, earlier: readonly Top5Lists[]): Movement | null {
   const previous = earlier[0];
   if (!previous) return null;
   const place = lists.top.indexOf(songId);
@@ -107,7 +108,7 @@ export function movementOf(songId: number, lists: Top5Lists, earlier: readonly T
   if (place >= 0 && mentionedBefore) return { kind: 'promoted' };
   if (place < 0 && placeBefore >= 0) return { kind: 'dropped' };
   if (place < 0 && mentionedBefore) return { kind: 'same' };
-  const seen = earlier.some((week) => week.top.includes(songId) || week.mentions.includes(songId));
+  const seen = earlier.some((entry) => rankingOf(entry).includes(songId));
   return seen ? { kind: 'back' } : { kind: 'new' };
 }
 
@@ -119,8 +120,8 @@ export interface MovementText {
   tone: 'new' | 'up' | 'down' | 'same';
 }
 
-/** Texte zur Bewegung; `previousLabel` nennt die Woche davor, etwa „KW 47“. */
-export function describeMovement(movement: Movement, previousLabel: string): MovementText {
+/** Texte zur Bewegung; `inPrevious` nennt die Top 5 davor im Satz: „in KW 47“, „im November 2026“. */
+export function describeMovement(movement: Movement, inPrevious: string): MovementText {
   switch (movement.kind) {
     case 'new':
       return { badge: 'Neu', label: 'Zum ersten Mal dabei', tone: 'new' };
@@ -129,21 +130,21 @@ export function describeMovement(movement: Movement, previousLabel: string): Mov
     case 'up':
       return {
         badge: `▲ ${movement.places}`,
-        label: `${movement.places === 1 ? 'Einen Platz' : `${movement.places} Plätze`} höher als in ${previousLabel}`,
+        label: `${movement.places === 1 ? 'Einen Platz' : `${movement.places} Plätze`} höher als ${inPrevious}`,
         tone: 'up',
       };
     case 'down':
       return {
         badge: `▼ ${movement.places}`,
-        label: `${movement.places === 1 ? 'Einen Platz' : `${movement.places} Plätze`} tiefer als in ${previousLabel}`,
+        label: `${movement.places === 1 ? 'Einen Platz' : `${movement.places} Plätze`} tiefer als ${inPrevious}`,
         tone: 'down',
       };
     case 'same':
-      return { badge: '=', label: `Wie in ${previousLabel}`, tone: 'same' };
+      return { badge: '=', label: `Wie ${inPrevious}`, tone: 'same' };
     case 'promoted':
-      return { badge: '▲', label: `Aufgestiegen – in ${previousLabel} bei den Honorable Mentions`, tone: 'up' };
+      return { badge: '▲', label: `Aufgestiegen – ${inPrevious} bei den Honorable Mentions`, tone: 'up' };
     case 'dropped':
-      return { badge: '▼', label: `Abgerutscht – in ${previousLabel} noch in den Top 5`, tone: 'down' };
+      return { badge: '▼', label: `Abgerutscht – ${inPrevious} noch in den Top 5`, tone: 'down' };
   }
 }
 
@@ -152,43 +153,48 @@ export function weeksInTop(songId: number, weeks: readonly Top5Week[], upTo: str
   return weeks.filter((week) => week.weekStart <= upTo && week.top.includes(songId)).length;
 }
 
-/** Ein Song in der Auswahl samt seinem Platz in der Woche davor */
+/** Ein Song, den die Auswahl zuerst anbietet, und der Grund dafür */
+export interface Suggestion {
+  songId: number;
+  /** „KW 47: Platz 2“, „18 Punkte · 2 Wochen“ */
+  hint: string;
+}
+
+/** Die Songs früherer Top 5 als Vorschläge: „KW 47: Platz 2“, „KW 47: Honorable Mention“ */
+export function suggestFrom(lists: Top5Lists, label: string): Suggestion[] {
+  return [
+    ...lists.top.map((songId, index) => ({ songId, hint: `${label}: Platz ${index + 1}` })),
+    ...lists.mentions.map((songId) => ({ songId, hint: `${label}: Honorable Mention` })),
+  ];
+}
+
+/** Ein Song in der Auswahl; `hint` nennt den Grund, wenn er vorgeschlagen ist. */
 export interface PickerEntry {
   song: Song;
-  /** In der Woche davor: Platz (1 bis 5), 'mention' oder null, wenn er nicht dabei war */
-  before: number | 'mention' | null;
+  hint: string | null;
 }
 
 interface PickerOptions {
   /** Schon gewählte Songs; sie werden nicht angeboten. */
   chosen: Top5Lists;
-  /** Die jüngste frühere Woche mit einer Wahl */
-  previous: Top5Week | null;
+  /** Stehen oben, in dieser Reihenfolge */
+  suggestions: readonly Suggestion[];
   /** Platz aus dem Vergleichen für die Sortierung nach Bewertung */
   rankings?: ReadonlyMap<number, SongRanking>;
 }
 
 /**
- * Songs für die Auswahl, ohne die schon gewählten: erst die der Woche davor in ihrer Reihenfolge,
- * dann alle übrigen nach Bewertung samt Platz aus dem Vergleichen.
+ * Songs für die Auswahl, ohne die schon gewählten: erst die vorgeschlagenen, dann alle übrigen
+ * nach Bewertung samt Platz aus dem Vergleichen.
  */
-export function pickerEntries(songs: Song[], { chosen, previous, rankings }: PickerOptions): PickerEntry[] {
+export function pickerEntries(songs: Song[], { chosen, suggestions, rankings }: PickerOptions): PickerEntry[] {
   const taken = new Set(rankingOf(chosen));
-  const available = songs.filter((song) => !taken.has(song.id));
-  const byId = new Map(available.map((song) => [song.id, song]));
-  const fromPrevious = (previous ? rankingOf(previous) : []).map((id) => byId.get(id)).filter((song) => song !== undefined);
-  const listed = new Set(fromPrevious.map((song) => song.id));
-  const rest = sortSongs(
-    available.filter((song) => !listed.has(song.id)),
-    { key: 'rating', descending: true },
-    rankings,
-  );
-
-  const before = (songId: number): PickerEntry['before'] => {
-    if (!previous) return null;
-    const place = previous.top.indexOf(songId);
-    if (place >= 0) return place + 1;
-    return previous.mentions.includes(songId) ? 'mention' : null;
-  };
-  return [...fromPrevious, ...rest].map((song) => ({ song, before: before(song.id) }));
+  const available = new Map(songs.filter((song) => !taken.has(song.id)).map((song) => [song.id, song]));
+  const suggested = suggestions.flatMap(({ songId, hint }) => {
+    const song = available.get(songId);
+    return song ? [{ song, hint }] : [];
+  });
+  for (const { song } of suggested) available.delete(song.id);
+  const rest = sortSongs([...available.values()], { key: 'rating', descending: true }, rankings);
+  return [...suggested, ...rest.map((song) => ({ song, hint: null }))];
 }

@@ -8,12 +8,12 @@ import {
   rankingOf,
   shownTarget,
   TOP5_SIZE,
-  type PickerEntry,
+  type Suggestion,
   type Top5Lists,
   type Top5Target,
 } from '../lib/top5.ts';
 import { filterSongs } from '../lib/songs.ts';
-import type { Song, SongRanking, Top5Week } from '../types.ts';
+import type { Song, SongRanking } from '../types.ts';
 import { Modal } from './Modal.tsx';
 import { SongPreviewButton, SongPreviewVideo } from './PreviewPlayer.tsx';
 import { Artwork } from './ui.tsx';
@@ -23,32 +23,27 @@ const VISIBLE_LIMIT = 60;
 
 interface Top5PickerDialogProps {
   songs: Song[];
-  /** Die Woche, so wie sie gerade steht */
+  /** Die Listen, so wie sie gerade stehen */
   lists: Top5Lists;
-  /** Die jüngste frühere Woche mit einer Wahl und ihr Name („KW 47“) */
-  previous: Top5Week | null;
-  previousLabel: string | null;
+  /** Songs, die oben stehen, mit dem Grund dafür */
+  suggestions: readonly Suggestion[];
+  /** Wonach die Vorschläge kommen, etwa „die Songs aus KW 47“; ohne Vorschläge null */
+  suggestedBy: string | null;
   rankings: ReadonlyMap<number, SongRanking>;
   initialTarget: Top5Target;
   onAdd: (songId: number, target: Top5Target) => void;
   onClose: () => void;
 }
 
-/** Platz in der Woche davor: „KW 47: Platz 2“, „KW 47: Honorable Mention“ */
-function originOf(entry: PickerEntry, previousLabel: string | null): string | null {
-  if (entry.before === null || !previousLabel) return null;
-  return `${previousLabel}: ${entry.before === 'mention' ? 'Honorable Mention' : `Platz ${entry.before}`}`;
-}
-
 /**
- * Songs für die Top 5 auswählen und gleich einsortieren. Bleibt offen, damit man die Woche der
+ * Songs für die Top 5 auswählen und gleich einsortieren. Bleibt offen, damit man die Liste der
  * Reihe nach füllen kann: Nach jedem Song geht es auf dem nächsten Platz weiter.
  */
 export function Top5PickerDialog({
   songs,
   lists,
-  previous,
-  previousLabel,
+  suggestions,
+  suggestedBy,
   rankings,
   initialTarget,
   onAdd,
@@ -68,10 +63,10 @@ export function Top5PickerDialog({
     () =>
       pickerEntries(filterSongs(songs, { text, categoryIds: [], onlyUncategorized: false }), {
         chosen: lists,
-        previous,
+        suggestions,
         rankings,
       }),
-    [songs, text, lists, previous, rankings],
+    [songs, text, lists, suggestions, rankings],
   );
 
   const songTitle = (id: number | undefined) => songs.find((song) => song.id === id)?.title;
@@ -145,7 +140,7 @@ export function Top5PickerDialog({
         onChange={(event) => setText(event.target.value)}
       />
       <p className="field-hint top5-order-hint" id={`${targetId}-order`}>
-        {previousLabel ? `Oben die Songs aus ${previousLabel}, danach alle nach Bewertung.` : 'Sortiert nach Bewertung, die besten zuerst.'}
+        {suggestedBy ? `Oben ${suggestedBy}, danach alle nach Bewertung.` : 'Sortiert nach Bewertung, die besten zuerst.'}
       </p>
 
       {entries.length === 0 ? (
@@ -158,31 +153,28 @@ export function Top5PickerDialog({
         </p>
       ) : (
         <ul className="picker-list">
-          {entries.slice(0, VISIBLE_LIMIT).map((entry) => {
-            const origin = originOf(entry, previousLabel);
-            return (
-              <li key={entry.song.id} className="picker-row top5-picker-row">
-                <Artwork url={entry.song.artworkUrl} size={36} />
-                <span className="picker-text">
-                  <span className="picker-title">{entry.song.title}</span>
-                  <span className="song-sub">{entry.song.artist}</span>
-                  {origin && <span className="top5-origin">{origin}</span>}
-                </span>
-                <SongPreviewButton song={entry.song} />
-                <button
-                  type="button"
-                  className="button button-small"
-                  disabled={!room}
-                  aria-label={`${entry.song.title} von ${entry.song.artist} ${placeName} setzen`}
-                  onClick={() => add(entry.song)}
-                >
-                  <Plus size={14} aria-hidden />
-                  Wählen
-                </button>
-                <SongPreviewVideo song={entry.song} />
-              </li>
-            );
-          })}
+          {entries.slice(0, VISIBLE_LIMIT).map(({ song, hint }) => (
+            <li key={song.id} className="picker-row top5-picker-row">
+              <Artwork url={song.artworkUrl} size={36} />
+              <span className="picker-text">
+                <span className="picker-title">{song.title}</span>
+                <span className="song-sub">{song.artist}</span>
+                {hint && <span className="top5-origin">{hint}</span>}
+              </span>
+              <SongPreviewButton song={song} />
+              <button
+                type="button"
+                className="button button-small"
+                disabled={!room}
+                aria-label={`${song.title} von ${song.artist} ${placeName} setzen`}
+                onClick={() => add(song)}
+              >
+                <Plus size={14} aria-hidden />
+                Wählen
+              </button>
+              <SongPreviewVideo song={song} />
+            </li>
+          ))}
         </ul>
       )}
       {entries.length > VISIBLE_LIMIT && (
