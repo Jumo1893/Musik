@@ -11,12 +11,17 @@ export function starsDative(rating: number): string {
   return `${rating} ${rating === 1 ? 'Stern' : 'Sternen'}`;
 }
 
-/** „Platz 7 von 50 mit 4 Sternen (12 Vergleiche)“, „Noch nicht verglichen“; null ohne Sterne. */
+/** „7“ oder, wenn sich mehrere Songs die Plätze teilen, „3–7“ */
+export function formatPlaces(from: number, to: number): string {
+  return from === to ? String(from) : `${from}–${to}`;
+}
+
+/** „Platz 7 von 50 mit 4 Sternen (12 Vergleiche)“, geteilt „Platz 3–7 von 50 …“, „Noch nicht verglichen“; null ohne Sterne. */
 export function describePlace(ranking: SongRanking | undefined): string | null {
   if (!ranking || ranking.rating === null || ranking.levelSize === null) return null;
-  if (ranking.place === null) return 'Noch nicht verglichen';
+  if (ranking.place === null || ranking.placeTo === null) return 'Noch nicht verglichen';
   const comparisons = formatCount(ranking.comparisons, 'Vergleich', 'Vergleiche');
-  return `Platz ${ranking.place} von ${ranking.levelSize} mit ${starsDative(ranking.rating)} (${comparisons})`;
+  return `Platz ${formatPlaces(ranking.place, ranking.placeTo)} von ${ranking.levelSize} mit ${starsDative(ranking.rating)} (${comparisons})`;
 }
 
 /**

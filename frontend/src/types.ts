@@ -78,9 +78,12 @@ export interface SongRanking {
   rating: number | null;
   /** So oft war der Song schon in einem Vergleich */
   comparisons: number;
+  /** Nur zum Ordnen; Songs mit demselben Stand haben genau dieselbe Stärke. */
   strength: number;
   /** Platz in der Stufe, 1 = am liebsten; null ohne Sterne oder solange er nie verglichen wurde */
   place: number | null;
+  /** Songs mit demselben Stand teilen sich die Plätze `place` bis `placeTo`; gleich `place`, wenn keiner gleichauf liegt */
+  placeTo: number | null;
   /** So viele Songs haben dieselben Sterne; null ohne Sterne */
   levelSize: number | null;
   /** Sterne samt Platz, mit denen der Generator rechnet (bei 4 Sternen 3,55 bis 4,45) */

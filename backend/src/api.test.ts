@@ -526,8 +526,14 @@ describe('API', { skip: unavailable ?? false }, () => {
       assert.equal(before.body.songs.length, 4);
       const untouched = before.body.songs.find((entry: Json) => entry.songId === a.id);
       assert.deepEqual(
-        { place: untouched.place, levelSize: untouched.levelSize, rankedRating: untouched.rankedRating, comparisons: untouched.comparisons },
-        { place: null, levelSize: 3, rankedRating: 4, comparisons: 0 },
+        {
+          place: untouched.place,
+          placeTo: untouched.placeTo,
+          levelSize: untouched.levelSize,
+          rankedRating: untouched.rankedRating,
+          comparisons: untouched.comparisons,
+        },
+        { place: null, placeTo: null, levelSize: 3, rankedRating: 4, comparisons: 0 },
       );
 
       const first = await compare(a.id, b.id, 'left');
@@ -537,6 +543,14 @@ describe('API', { skip: unavailable ?? false }, () => {
         { leftSongId: a.id, rightSongId: b.id, result: 'left' },
       );
       assert.ok(!Number.isNaN(Date.parse(first.body.createdAt)));
+      // A und C haben beide einmal gegen B gewonnen: Sie teilen sich die Plätze 1 und 2.
+      const second = await compare(c.id, b.id, 'left');
+      const shared = await rankingById();
+      assert.deepEqual([shared.get(a.id).place, shared.get(a.id).placeTo], [1, 2]);
+      assert.deepEqual([shared.get(c.id).place, shared.get(c.id).placeTo], [1, 2]);
+      assert.equal(shared.get(a.id).strength, shared.get(c.id).strength);
+      assert.equal((await api('DELETE', `/api/comparisons/${second.body.id}`)).status, 204);
+
       assert.equal((await compare(b.id, c.id, 'left')).status, 201);
       const last = await compare(c.id, a.id, 'right');
 

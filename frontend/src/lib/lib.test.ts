@@ -1024,6 +1024,7 @@ describe('Vergleichen', () => {
       comparisons: 0,
       strength: 1,
       place: null,
+      placeTo: null,
       levelSize: 50,
       rankedRating: 4,
       suggestion: null,
@@ -1032,8 +1033,14 @@ describe('Vergleichen', () => {
   }
 
   test('describePlace nennt Platz, Stufe und Vergleiche', () => {
-    expect(describePlace(ranking({ songId: 1, place: 7, comparisons: 12 }))).toBe('Platz 7 von 50 mit 4 Sternen (12 Vergleiche)');
-    expect(describePlace(ranking({ songId: 1, rating: 1, levelSize: 2, place: 1, comparisons: 1 }))).toBe(
+    expect(describePlace(ranking({ songId: 1, place: 7, placeTo: 7, comparisons: 12 }))).toBe(
+      'Platz 7 von 50 mit 4 Sternen (12 Vergleiche)',
+    );
+    // Songs mit demselben Stand teilen sich die Plätze.
+    expect(describePlace(ranking({ songId: 1, place: 3, placeTo: 7, comparisons: 1 }))).toBe(
+      'Platz 3–7 von 50 mit 4 Sternen (1 Vergleich)',
+    );
+    expect(describePlace(ranking({ songId: 1, rating: 1, levelSize: 2, place: 1, placeTo: 1, comparisons: 1 }))).toBe(
       'Platz 1 von 2 mit 1 Stern (1 Vergleich)',
     );
     expect(describePlace(ranking({ songId: 1 }))).toBe('Noch nicht verglichen');
@@ -1060,8 +1067,8 @@ describe('Vergleichen', () => {
     const five = song({ rating: 5 });
     const none = song({ rating: null });
     const rankings = new Map([
-      [top.id, ranking({ songId: top.id, rankedRating: 4.45, place: 1 })],
-      [bottom.id, ranking({ songId: bottom.id, rankedRating: 3.55, place: 3 })],
+      [top.id, ranking({ songId: top.id, rankedRating: 4.45, place: 1, placeTo: 1 })],
+      [bottom.id, ranking({ songId: bottom.id, rankedRating: 3.55, place: 3, placeTo: 3 })],
       [middle.id, ranking({ songId: middle.id, rankedRating: 4 })],
       [five.id, ranking({ songId: five.id, rating: 5, rankedRating: 4.6 })],
     ]);
@@ -1267,8 +1274,8 @@ describe('Top 5', () => {
     const better = song({ title: 'Vier Sterne, Platz 1', rating: 4 });
     const previous = week('2026-11-16', [lastWeekFirst.id, chosen.id], [lastWeekMention.id]);
     const rankings = new Map<number, SongRanking>([
-      [better.id, { songId: better.id, rating: 4, comparisons: 6, strength: 2, place: 1, levelSize: 2, rankedRating: 4.45, suggestion: null }],
-      [good.id, { songId: good.id, rating: 4, comparisons: 6, strength: 0.5, place: 2, levelSize: 2, rankedRating: 3.55, suggestion: null }],
+      [better.id, { songId: better.id, rating: 4, comparisons: 6, strength: 2, place: 1, placeTo: 1, levelSize: 2, rankedRating: 4.45, suggestion: null }],
+      [good.id, { songId: good.id, rating: 4, comparisons: 6, strength: 0.5, place: 2, placeTo: 2, levelSize: 2, rankedRating: 3.55, suggestion: null }],
     ]);
 
     const entries = pickerEntries([good, unrated, lastWeekMention, best, chosen, better, lastWeekFirst], {

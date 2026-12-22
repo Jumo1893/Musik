@@ -98,6 +98,31 @@ describe('Reihenfolge', () => {
     assert.equal(rankings.get(2)!.place, 1);
   });
 
+  test('Songs mit demselben Stand teilen sich die Plätze, auch wenn ihre Vergleiche verschieden alt sind', () => {
+    const songs = level(4, 1, 7);
+    // Drei Siege: eben, vor ein paar Minuten und gestern. Song 7 war noch nie dran.
+    const rankings = rankSongs(songs, [beat(1, 4), beat(2, 5, 0.005), beat(3, 6, 1)], NOW);
+    const places = (ids: number[]) => ids.map((id) => [rankings.get(id)!.place, rankings.get(id)!.placeTo]);
+    assert.deepEqual(places([1, 2, 3]), [[1, 3], [1, 3], [1, 3]]);
+    assert.deepEqual(places([4, 5, 6]), [[5, 7], [5, 7], [5, 7]]);
+    assert.deepEqual(places([7]), [[null, null]]);
+    // Gleichauf heißt überall gleichauf: beim Ordnen und beim Wert für den Generator.
+    for (const id of [2, 3]) {
+      assert.equal(rankings.get(id)!.strength, rankings.get(1)!.strength);
+      assert.equal(rankings.get(id)!.rankedRating, rankings.get(1)!.rankedRating);
+    }
+  });
+
+  test('ein Vergleich mehr trennt Songs, die gleichauf lagen', () => {
+    const songs = level(4, 1, 6);
+    const tied = [beat(1, 4), beat(2, 5), beat(3, 6)];
+    const rankings = rankSongs(songs, [...tied, beat(1, 2)], NOW);
+    const place = (id: number) => [rankings.get(id)!.place, rankings.get(id)!.placeTo];
+    assert.deepEqual(place(1), [1, 1]);
+    assert.deepEqual(place(3), [2, 2]);
+    assert.deepEqual(place(2), [3, 3]);
+  });
+
   test('nie verglichene Songs liegen in der Mitte ihrer Stufe', () => {
     const songs = level(4, 1, 5);
     const rankings = rankSongs(songs, [beat(1, 2)], NOW);

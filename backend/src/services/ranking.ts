@@ -8,6 +8,9 @@
 // Stärke von dort aus. Ein Sieg gegen einen Song mit mehr Sternen zählt deshalb mehr als einer
 // gegen einen Song der eigenen Stufe. Jüngere Vergleiche wiegen mehr: Nach einem halben Jahr
 // zählt ein Vergleich noch halb, damit die Reihenfolge dem heutigen Geschmack folgt.
+//
+// Nach wenigen Vergleichen haben viele Songs denselben Stand, etwa einen Sieg. Sie liegen
+// gleichauf und teilen sich die Plätze, statt eine Reihenfolge vorzutäuschen.
 
 import type { ComparisonPair, ComparisonResult, RatingSuggestion, SongRanking } from '../types.ts';
 
@@ -32,6 +35,12 @@ const PRIOR_SD_RATED = 1;
 const PRIOR_SD_UNRATED = 1.5;
 /** Nach so vielen Tagen zählt ein Vergleich noch halb. */
 export const HALF_LIFE_DAYS = 182.5;
+/**
+ * Bis zu diesem Unterschied der Stärken liegen Songs gleichauf. Ganz gleich sind sie nie, weil kein
+ * Vergleich genau so alt ist wie ein anderer: Ein Sieg von heute zählt rund 0,001 mehr als einer von
+ * gestern. Ein weiterer Vergleich verschiebt einen Song dagegen um etwa 0,1 bis 0,3.
+ */
+const TIE_TOLERANCE = 0.002;
 /** Ab so vielen Vergleichen schlägt die App andere bzw. erste Sterne vor. */
 export const SUGGEST_AFTER = 5;
 /** Der stärkste Song einer Stufe zählt im Generator um so viel mehr als seine Sterne, der schwächste um so viel weniger. */
@@ -124,6 +133,20 @@ export function fitStrengths(
   return strengths;
 }
 
+/**
+ * Songs, die gleichauf liegen, bekommen genau dieselbe Stärke (die des stärksten von ihnen). So
+ * genügt überall der einfache Vergleich, ob zwei Songs denselben Stand haben.
+ */
+function alignTies(strengths: ReadonlyMap<number, number>): Map<number, number> {
+  const aligned = new Map<number, number>();
+  let shared = Infinity;
+  for (const [id, strength] of [...strengths].sort(([idA, a], [idB, b]) => b - a || idA - idB)) {
+    if (shared - strength > TIE_TOLERANCE) shared = strength;
+    aligned.set(id, shared);
+  }
+  return aligned;
+}
+
 /** Bilanz gegen eine Gruppe von Gegnern */
 interface Tally {
   won: number;
@@ -190,7 +213,7 @@ export function rankSongs(
   comparisons: readonly ComparisonRecord[],
   now: Date,
 ): Map<number, SongRanking> {
-  const strengths = fitStrengths(songs, comparisons, now);
+  const strengths = alignTies(fitStrengths(songs, comparisons, now));
   const edges = edgesBySong(new Set(songs.map((song) => song.id)), comparisons, now);
   const ratings = new Map(songs.map((song) => [song.id, song.rating]));
 
@@ -207,6 +230,7 @@ export function rankSongs(
     const songEdges = edges.get(song.id) ?? [];
     const strength = strengths.get(song.id)!;
     let place: number | null = null;
+    let placeTo: number | null = null;
     let levelSize: number | null = null;
     let rankedRating: number | null = null;
     if (song.rating !== null) {
@@ -216,11 +240,14 @@ export function rankSongs(
       let equal = 0;
       for (const other of level) {
         if (other.id === song.id) continue;
-        const difference = strengths.get(other.id)! - strength;
-        if (Math.abs(difference) < 1e-9) equal++;
-        else if (difference > 0) stronger++;
+        const otherStrength = strengths.get(other.id)!;
+        if (otherStrength === strength) equal++;
+        else if (otherStrength > strength) stronger++;
       }
-      if (songEdges.length > 0) place = stronger + 1;
+      if (songEdges.length > 0) {
+        place = stronger + 1;
+        placeTo = place + equal;
+      }
       // Anteil der Stufe, der vor dem Song liegt (Gleichstand zählt halb): 0 beim stärksten, 1 beim schwächsten.
       const ahead = levelSize > 1 ? (stronger + equal / 2) / (levelSize - 1) : 0.5;
       rankedRating = song.rating + RANK_SPREAD * (1 - 2 * ahead);
@@ -231,6 +258,7 @@ export function rankSongs(
       comparisons: songEdges.length,
       strength,
       place,
+      placeTo,
       levelSize,
       rankedRating,
       suggestion: suggestionFor(song, songEdges, strength, ratings),
