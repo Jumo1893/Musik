@@ -225,10 +225,9 @@ export function ComparePage() {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) return;
       const action = compareActionForKey(event.key);
       if (!action) return;
-      // Auf einem fokussierten Knopf lösen Leertaste und Rücktaste den Knopf aus, wie gewohnt.
-      if ((action.type === 'skip' || action.type === 'undo') && event.target instanceof Element && event.target.closest('button, a')) {
-        return;
-      }
+      // Auf einem fokussierten Knopf löst die Leertaste den Knopf aus, wie gewohnt. Links reagieren nicht
+      // auf sie; der in der Navigation behält nach dem Klick den Fokus und darf nicht stören.
+      if (action.type === 'skip' && event.target instanceof Element && event.target.closest('button')) return;
       event.preventDefault();
       // Gehaltene Tasten wiederholen sich – gezählt wird nur der erste Druck.
       if (event.repeat) return;
