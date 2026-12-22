@@ -3,25 +3,26 @@ import { ArrowDown, ArrowLeft, ArrowRight, Play, Scale, Undo2 } from 'lucide-rea
 import { Link, useMatch } from 'react-router';
 import { api, errorMessage } from '../api.ts';
 import { ComparisonHistoryDialog } from '../components/ComparisonHistoryDialog.tsx';
+import { LevelChips } from '../components/LevelChips.tsx';
 import { PreviewButton, YoutubeEmbed } from '../components/PreviewPlayer.tsx';
 import { SongFormDialog } from '../components/SongFormDialog.tsx';
 import { StandingsView } from '../components/StandingsView.tsx';
 import { Artwork, EmptyState, ErrorNote, LoadingNote, PageHeader, Stars, ViewTabs } from '../components/ui.tsx';
 import { formatCount, formatDecimal } from '../lib/format.ts';
+import { formatLevels, levelOptions, pairFits, parseLevels, toggleLevel, type Level, type LevelFilter } from '../lib/levels.ts';
 import { extractAppleTrackId, extractYoutubeId } from '../lib/links.ts';
 import { stopPreview } from '../lib/preview.ts';
 import {
   compareActionForKey,
+  describePair,
   describeSuggestion,
   forgetPair,
   levelProgress,
   rememberPair,
-  starsDative,
   SUGGEST_AFTER,
   type CompareAction,
   type Pair,
 } from '../lib/ranking.ts';
-import type { StandingsFilter } from '../lib/standings.ts';
 import {
   useAddComparison,
   useById,
@@ -48,6 +49,25 @@ interface Round {
 const NEW_ROUND: Round = { recent: [], skipped: [], answered: [], last: null };
 
 const STANDINGS_PATH = '/vergleichen/zwischenstand';
+
+/** Unter diesem Namen merkt sich der Browser die gewählten Stufen, auch für den nächsten Besuch. */
+const LEVELS_KEY = 'vergleichen.stufen';
+
+function storedLevels(): Level[] {
+  try {
+    return parseLevels(localStorage.getItem(LEVELS_KEY));
+  } catch {
+    return []; // Der Browser erlaubt der Seite keinen Speicher.
+  }
+}
+
+function storeLevels(levels: readonly Level[]) {
+  try {
+    localStorage.setItem(LEVELS_KEY, formatLevels(levels));
+  } catch {
+    // Dann gilt die Auswahl nur, solange die Seite offen ist.
+  }
+}
 
 function pairOf(pair: ComparisonPair): Pair {
   return [pair.leftSongId, pair.rightSongId];
@@ -85,7 +105,10 @@ export function ComparePage() {
   const removeComparison = useRemoveComparison();
 
   const standingsOpen = useMatch(STANDINGS_PATH) !== null;
-  const [standingsFilter, setStandingsFilter] = useState<StandingsFilter>('all');
+  const [standingsFilter, setStandingsFilter] = useState<LevelFilter>('all');
+  /** Aus diesen Stufen kommen die Paare; leer heißt aus allen. */
+  const [levels, setLevels] = useState(storedLevels);
+  const levelsRef = useRef(levels);
   const [round, setRound] = useState<Round>(NEW_ROUND);
   /** undefined: wird geladen; null: es gibt nichts zu vergleichen */
   const [pair, setPair] = useState<ComparisonPair | null | undefined>(undefined);
@@ -102,8 +125,11 @@ export function ComparePage() {
   const roundRef = useRef(round);
   roundRef.current = round;
 
+  /** Das nächste Paar aus den gewählten Stufen. Ändert sich die Auswahl, während es lädt, gilt die neue. */
   async function fetchNext(recent: Pair[], skipped: Pair[]): Promise<ComparisonPair | null> {
-    return (await api.comparisons.next(recent, skipped)).pair;
+    const wanted = levelsRef.current;
+    const { pair: next } = await api.comparisons.next(wanted, recent, skipped);
+    return wanted === levelsRef.current ? next : fetchNext(recent, skipped);
   }
 
   // Erstes Paar beim Öffnen der Seite
@@ -125,12 +151,13 @@ export function ComparePage() {
   useEffect(() => stopPreview, [standingsOpen]);
 
   // Während man überlegt, steht das nächste Paar schon bereit – danach geht es ohne Wartezeit weiter.
+  // Eine andere Auswahl oder andere Sterne, etwa nach einem übernommenen Vorschlag, ändern auch dieses Paar.
   useEffect(() => {
-    if (!pair) return;
+    if (!pair || !songs.data) return;
     const promise = fetchNext(rememberPair(roundRef.current.recent, pairOf(pair)), roundRef.current.skipped);
     promise.catch(() => undefined); // Fehler zeigt erst der Versuch, das Paar zu verwenden.
     upcoming.current = { after: pair, promise };
-  }, [pair]);
+  }, [pair, levels, songs.data]);
 
   /** Zeigt das nächste Paar: das vorab geladene, sonst frisch geholt. */
   async function showNext(current: ComparisonPair, next: Round) {
@@ -212,6 +239,21 @@ export function ComparePage() {
     });
   }
 
+  /** Ab jetzt nur Paare aus diesen Stufen. Passt das gezeigte Paar dazu, bleibt es stehen. */
+  function chooseLevels(next: Level[]) {
+    levelsRef.current = next;
+    setLevels(next);
+    storeLevels(next);
+    upcoming.current = null;
+    const loading = pair === undefined && error === null;
+    if (loading || (left && right && pairFits(next, left.rating, right.rating))) return;
+    void run(async () => {
+      const following = await fetchNext(roundRef.current.recent, roundRef.current.skipped);
+      stopPreview();
+      setPair(following);
+    });
+  }
+
   /** Was in der Historie geändert oder gelöscht wird, gilt auch für diese Runde und „Rückgängig“. */
   function syncRound(id: number, changed: Comparison | null) {
     setRound((current) => ({
@@ -268,6 +310,7 @@ export function ComparePage() {
   const left = pair ? songsById.get(pair.leftSongId) : undefined;
   const right = pair ? songsById.get(pair.rightSongId) : undefined;
   const suggestions = (ranking.data?.songs ?? []).filter((entry) => entry.suggestion !== null && songsById.has(entry.songId));
+  const options = levelOptions((songs.data ?? []).map((song) => song.rating), levels);
 
   // Passt das Paar nicht zur Songliste (ein Song eben angelegt oder gelöscht), beides neu holen.
   const outdated = Boolean(pair && songs.data && (!left || !right));
@@ -298,6 +341,18 @@ export function ComparePage() {
         busy={busy}
       />
     );
+  } else if (pair === null && levels.length > 0) {
+    content = (
+      <EmptyState icon={<Scale size={28} aria-hidden />} title="In dieser Auswahl gibt es nichts zu vergleichen">
+        <p>
+          Verglichen werden Songs mit gleich vielen Sternen, dazu Songs ohne Sterne gegen solche mit Sternen. Nimm eine
+          weitere Stufe dazu.
+        </p>
+        <button type="button" className="button" onClick={() => chooseLevels([])}>
+          Alle Songs vergleichen
+        </button>
+      </EmptyState>
+    );
   } else if (pair === null) {
     content = (
       <EmptyState icon={<Scale size={28} aria-hidden />} title="Gerade gibt es nichts zu vergleichen">
@@ -314,7 +369,7 @@ export function ComparePage() {
   } else {
     content = (
       <div className="compare" onMouseDown={keepFocus}>
-        <PairHint pair={pair} left={left} right={right} ranking={rankingBySong} />
+        <PairHint pair={pair} left={left} right={right} ranking={rankingBySong} selected={levels.length > 0} />
         <div className="compare-pair">
           <CompareCard key={`l-${left.id}`} song={left} side="left" disabled={busy} onChoose={() => answer('left')} />
           <CompareCard key={`r-${right.id}`} song={right} side="right" disabled={busy} onChoose={() => answer('right')} />
@@ -350,7 +405,11 @@ export function ComparePage() {
     <>
       <PageHeader
         title="Vergleichen"
-        subtitle="Welchen von beiden hörst du lieber? Daraus entsteht eine Reihenfolge je Sternstufe."
+        subtitle={
+          <span>
+            Welchen hörst du lieber? <span className="compare-purpose">Daraus entsteht eine Reihenfolge je Sternstufe.</span>
+          </span>
+        }
       />
       <ViewTabs
         label="Vergleichen oder Zwischenstand"
@@ -368,6 +427,16 @@ export function ComparePage() {
         />
       ) : (
         <>
+          {songs.data && songs.data.length > 0 && (
+            <div className="compare-levels" onMouseDown={keepFocus}>
+              <LevelChips
+                label="Welche Songs vergleichen?"
+                options={options}
+                isChosen={(filter) => (filter === 'all' ? levels.length === 0 : levels.includes(filter))}
+                onChoose={(filter) => chooseLevels(toggleLevel(levelsRef.current, filter, options))}
+              />
+            </div>
+          )}
           {error !== null && pair !== undefined && <ErrorNote error={error} />}
           {content}
           {suggestions.length > 0 && (
@@ -391,29 +460,22 @@ interface PairHintProps {
   left: Song;
   right: Song;
   ranking: Map<number, SongRanking>;
+  /** Kommen die Paare nur aus gewählten Stufen? */
+  selected: boolean;
 }
 
 /** Worum es bei diesem Paar geht und ob man es schon einmal hatte */
-function PairHint({ pair, left, right, ranking }: PairHintProps) {
+function PairHint({ pair, left, right, ranking, selected }: PairHintProps) {
   return (
     <p className="compare-hint">
-      {describePair(pair, left, right, ranking)}
-      {pair.repeated && <span className="compare-repeated">Dieses Paar hattest du schon – neue gibt es gerade nicht mehr.</span>}
+      {describePair(left, right, ranking)}
+      {pair.repeated && (
+        <span className="compare-repeated">
+          Dieses Paar hattest du schon – neue gibt es {selected ? 'in dieser Auswahl' : 'gerade'} nicht mehr.
+        </span>
+      )}
     </p>
   );
-}
-
-/** Gleiche Stufe, Grenzfall zweier Stufen oder ein Song ohne Sterne */
-function describePair(pair: ComparisonPair, left: Song, right: Song, ranking: Map<number, SongRanking>): string {
-  if (pair.kind === 'unrated') {
-    const fresh = left.rating === null ? left : right;
-    const step = Math.min((ranking.get(fresh.id)?.comparisons ?? 0) + 1, SUGGEST_AFTER);
-    return `„${fresh.title}“ hat noch keine Sterne – Vergleich ${step} von ${SUGGEST_AFTER}, dann schlägt die App eine Stufe vor.`;
-  }
-  if (pair.kind === 'neighbors' && left.rating !== null && right.rating !== null) {
-    return `Grenzfall zwischen ${Math.min(left.rating, right.rating)} und ${Math.max(left.rating, right.rating)} Sternen`;
-  }
-  return left.rating !== null ? `Beide mit ${starsDative(left.rating)}` : 'Welchen hörst du lieber?';
 }
 
 interface CompareCardProps {

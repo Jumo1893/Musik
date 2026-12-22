@@ -37,6 +37,7 @@ import type {
   Top5Period,
   Top5Week,
 } from './types.ts';
+import { formatLevels, type Level } from './lib/levels.ts';
 
 /** Paare von Song-IDs für die Adresse: „12-34,56-78“ */
 function pairParam(pairs: ReadonlyArray<readonly [number, number]>): string {
@@ -167,12 +168,11 @@ export const api = {
   comparisons: {
     /** Platz jedes Songs in seiner Sternstufe samt Vorschlägen für andere Sterne */
     ranking: () => request<RankingOverview>('GET', '/comparisons/ranking'),
-    /** Das Paar, das jetzt am meisten bringt; null, wenn es nichts zu vergleichen gibt. */
-    next: (recent: ReadonlyArray<readonly [number, number]>, skipped: ReadonlyArray<readonly [number, number]>) =>
-      request<{ pair: ComparisonPair | null }>(
-        'GET',
-        `/comparisons/next?${new URLSearchParams({ recent: pairParam(recent), skipped: pairParam(skipped) })}`,
-      ),
+    /** Das Paar aus den gewählten Stufen, das jetzt am meisten bringt; null, wenn es nichts zu vergleichen gibt. */
+    next: (levels: readonly Level[], recent: ReadonlyArray<readonly [number, number]>, skipped: ReadonlyArray<readonly [number, number]>) => {
+      const query = new URLSearchParams({ levels: formatLevels(levels), recent: pairParam(recent), skipped: pairParam(skipped) });
+      return request<{ pair: ComparisonPair | null }>('GET', `/comparisons/next?${query}`);
+    },
     /** Alle Vergleiche eines Songs, der jüngste zuerst */
     of: (songId: number) => request<Comparison[]>('GET', `/comparisons?songId=${songId}`),
     add: (input: { leftSongId: number; rightSongId: number; result: ComparisonResult }) =>

@@ -3519,6 +3519,12 @@ code {
 
 /* ------------------------------------------------------------- Vergleichen */
 
+/* Welche Stufen verglichen werden; mittig wie das Paar darunter */
+.compare-levels .chip-list {
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
 .compare {
   display: flex;
   flex-direction: column;
@@ -3687,6 +3693,10 @@ code {
 .compare-suggestions {
   max-width: 760px;
   margin: 0 auto;
+}
+
+.empty-state + .compare-suggestions {
+  margin-top: 32px;
 }
 
 .compare-suggestions h2 {
@@ -3928,6 +3938,29 @@ code {
 }
 
 @media (max-width: 560px) {
+  /* Die Auswahl passt in eine Zeile, und die Antworten bleiben auch auf kleinen Handys im Bild. */
+  .compare-purpose,
+  .compare-levels .chip-count {
+    display: none;
+  }
+
+  .compare-levels .chip-list {
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+
+  .compare-levels .chip {
+    flex: 1 1 auto;
+    justify-content: center;
+    height: 30px;
+    padding: 0 4px;
+    font-size: 12px;
+  }
+
+  .compare {
+    gap: 10px;
+  }
+
   .compare-pair {
     gap: 8px;
   }

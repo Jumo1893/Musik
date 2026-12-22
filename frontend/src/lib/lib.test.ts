@@ -43,6 +43,7 @@ import {
 import {
   compareActionForKey,
   describePlace,
+  describePair,
   describeStanding,
   describeSuggestion,
   forgetPair,
@@ -1077,6 +1078,22 @@ describe('Vergleichen', () => {
         expect(outcomeOf(comparison(resultFor(comparison('left'), songId, outcome)), songId)).toBe(outcome);
       }
     }
+  });
+
+  test('describePair sagt, worum es bei einem Paar geht', () => {
+    const hurt = { id: 1, title: 'Hurt', rating: 4 };
+    const fresh = { id: 2, title: 'Neu', rating: null };
+    const none = new Map<number, SongRanking>();
+    expect(describePair(hurt, { id: 3, title: 'Jolene', rating: 4 }, none)).toBe('Beide mit 4 Sternen');
+    expect(describePair(hurt, { id: 3, title: 'Jolene', rating: 3 }, none)).toBe('Grenzfall zwischen 3 und 4 Sternen');
+
+    const compared = (comparisons: number, estimatedRating: number) =>
+      new Map([[2, ranking({ songId: 2, rating: null, comparisons, estimatedRating })]]);
+    const until = (step: number) => `„Neu“ hat noch keine Sterne – Vergleich ${step} von 5, dann schlägt die App eine Stufe vor.`;
+    expect(describePair(hurt, fresh, none)).toBe(until(1));
+    expect(describePair(fresh, hurt, compared(4, 3))).toBe(until(5));
+    // Den Vorschlag gibt es schon: Verglichen wird er nur noch, wenn man die ohne Sterne auswählt.
+    expect(describePair(fresh, hurt, compared(5, 3))).toBe('„Neu“ hat noch keine Sterne, bisher eher 3 ★');
   });
 
   test('describeSuggestion begründet Vorschläge in beide Richtungen und für Songs ohne Sterne', () => {

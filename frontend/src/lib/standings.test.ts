@@ -5,7 +5,6 @@ import {
   describeRecord,
   describeWaiting,
   filterEntries,
-  filterOptions,
   filterTitle,
   standingEntries,
   standingsOf,
@@ -102,14 +101,7 @@ describe('Zwischenstand', () => {
     expect(standingEntries([first.song, second.song], [first.ranking])).toEqual([first]);
   });
 
-  test('zur Wahl stehen nur Stufen, die es gibt', () => {
-    expect(filterOptions(entries)).toEqual([
-      { filter: 'all', label: 'Alle', count: 9 },
-      { filter: 5, label: '5 ★', count: 1 },
-      { filter: 4, label: '4 ★', count: 5 },
-      { filter: 3, label: '3 ★', count: 1 },
-      { filter: 'unrated', label: 'Ohne Sterne', count: 2 },
-    ]);
+  test('die Überschrift nennt die gewählte Stufe', () => {
     expect([filterTitle('all'), filterTitle(4), filterTitle(1), filterTitle('unrated')]).toEqual([
       'Alle Songs',
       '4 Sterne',

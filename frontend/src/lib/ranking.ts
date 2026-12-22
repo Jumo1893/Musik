@@ -38,6 +38,29 @@ export function describeStanding(ranking: SongRanking): string {
   return `Ohne Sterne, bisher eher ${ranking.estimatedRating} ★ (${formatCount(ranking.comparisons, 'Vergleich', 'Vergleiche')})`;
 }
 
+/**
+ * Worum es bei einem Paar geht: „Beide mit 4 Sternen“, „Grenzfall zwischen 3 und 4 Sternen“ oder ein
+ * Song ohne Sterne. Es zählen die Sterne von jetzt: Man kann sie geändert haben, seit die App das
+ * Paar ausgesucht hat.
+ */
+export function describePair(
+  left: Pick<Song, 'id' | 'title' | 'rating'>,
+  right: Pick<Song, 'id' | 'title' | 'rating'>,
+  rankings: ReadonlyMap<number, SongRanking>,
+): string {
+  if (left.rating === null || right.rating === null) {
+    const fresh = left.rating === null ? left : right;
+    const ranking = rankings.get(fresh.id);
+    const done = ranking?.comparisons ?? 0;
+    return done < SUGGEST_AFTER
+      ? `„${fresh.title}“ hat noch keine Sterne – Vergleich ${done + 1} von ${SUGGEST_AFTER}, dann schlägt die App eine Stufe vor.`
+      : `„${fresh.title}“ hat noch keine Sterne, bisher eher ${ranking?.estimatedRating} ★`;
+  }
+  return left.rating === right.rating
+    ? `Beide mit ${starsDative(left.rating)}`
+    : `Grenzfall zwischen ${Math.min(left.rating, right.rating)} und ${Math.max(left.rating, right.rating)} Sternen`;
+}
+
 /** Ausgang eines Vergleichs aus Sicht eines der beiden Songs */
 export type Outcome = 'won' | 'drawn' | 'lost';
 

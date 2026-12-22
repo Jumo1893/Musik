@@ -4,6 +4,7 @@
 import { useMemo } from 'react';
 import { ListOrdered } from 'lucide-react';
 import { Link } from 'react-router';
+import { levelOptions, type LevelFilter } from '../lib/levels.ts';
 import { stopPreview } from '../lib/preview.ts';
 import { formatPlaces } from '../lib/ranking.ts';
 import {
@@ -11,15 +12,14 @@ import {
   describeRecord,
   describeWaiting,
   filterEntries,
-  filterOptions,
   filterTitle,
   standingEntries,
   standingsOf,
   type StandingEntry,
-  type StandingsFilter,
 } from '../lib/standings.ts';
 import { useRanking, useSongs } from '../queries.ts';
 import type { Song, SongRanking } from '../types.ts';
+import { LevelChips } from './LevelChips.tsx';
 import { SongPreviewButton, SongPreviewVideo } from './PreviewPlayer.tsx';
 import { Artwork, EmptyState, ErrorNote, LoadingNote, Stars } from './ui.tsx';
 
@@ -28,8 +28,8 @@ const WAITING_SHOWN = 3;
 
 interface StandingsViewProps {
   /** Gewählte Sternstufe; die Seite merkt sie sich, während man weiter vergleicht. */
-  filter: StandingsFilter;
-  onFilter: (filter: StandingsFilter) => void;
+  filter: LevelFilter;
+  onFilter: (filter: LevelFilter) => void;
   onOpen: (song: Song) => void;
   /** Zeigt die einzelnen Vergleiche eines Songs. */
   onHistory: (song: Song) => void;
@@ -65,31 +65,23 @@ export function StandingsView({ filter, onFilter, onOpen, onHistory }: Standings
     );
   }
 
-  const options = filterOptions(entries);
+  const options = levelOptions(entries.map((entry) => entry.ranking.rating));
   // Die gewählte Stufe kann inzwischen leer sein, etwa wenn ihr letzter Song andere Sterne bekommen hat.
   const current = options.some((option) => option.filter === filter) ? filter : 'all';
   const shown = filterEntries(entries, current);
   const { groups, unplaced } = standingsOf(shown);
   return (
     <div className="standings">
-      <div className="chip-list" role="group" aria-label="Welche Songs?">
-        {options.map((option) => (
-          <button
-            key={option.filter}
-            type="button"
-            className="chip chip-toggle chip-plain"
-            aria-pressed={option.filter === current}
-            onClick={() => {
-              // Die Zeile, in der gerade etwas läuft, kann verschwinden.
-              stopPreview();
-              onFilter(option.filter);
-            }}
-          >
-            {option.label}
-            <span className="chip-count">{option.count}</span>
-          </button>
-        ))}
-      </div>
+      <LevelChips
+        label="Welche Songs?"
+        options={options}
+        isChosen={(option) => option === current}
+        onChoose={(option) => {
+          // Die Zeile, in der gerade etwas läuft, kann verschwinden.
+          stopPreview();
+          onFilter(option);
+        }}
+      />
       <section className="card standings-card" aria-labelledby="standings-title">
         <h2 id="standings-title">{filterTitle(current)}</h2>
         <p className="field-hint">{describeProgress(shown)}</p>

@@ -3,6 +3,7 @@
 
 import type { Song, SongRanking } from '../types.ts';
 import { formatCount, formatDecimal, formatSongCount } from './format.ts';
+import { levelOf, type LevelFilter } from './levels.ts';
 import { progressOf, starsDative, USABLE_AFTER } from './ranking.ts';
 import { sortSongs } from './songs.ts';
 
@@ -30,15 +31,6 @@ export interface Standings {
   unplaced: StandingEntry[];
 }
 
-/** Welche Songs zu sehen sind: alle, die mit so vielen Sternen oder die ohne */
-export type StandingsFilter = 'all' | 'unrated' | number;
-
-export interface FilterOption {
-  filter: StandingsFilter;
-  label: string;
-  count: number;
-}
-
 /** Songs mit ihrem Stand, nach Interpret und Titel – so stehen auch die mit gleichem Stand untereinander. */
 export function standingEntries(songs: Song[], rankings: readonly SongRanking[]): StandingEntry[] {
   const bySong = new Map(rankings.map((ranking) => [ranking.songId, ranking]));
@@ -48,25 +40,12 @@ export function standingEntries(songs: Song[], rankings: readonly SongRanking[])
   });
 }
 
-export function filterEntries(entries: readonly StandingEntry[], filter: StandingsFilter): StandingEntry[] {
-  if (filter === 'all') return [...entries];
-  const rating = filter === 'unrated' ? null : filter;
-  return entries.filter((entry) => entry.ranking.rating === rating);
-}
-
-const FILTERS: readonly StandingsFilter[] = ['all', 5, 4, 3, 2, 1, 'unrated'];
-
-/** Was zur Wahl steht: „Alle“, „4 ★“, „Ohne Sterne“; Stufen ohne Songs fehlen. */
-export function filterOptions(entries: readonly StandingEntry[]): FilterOption[] {
-  return FILTERS.map((filter) => ({
-    filter,
-    label: filter === 'all' ? 'Alle' : filter === 'unrated' ? 'Ohne Sterne' : `${filter} ★`,
-    count: filterEntries(entries, filter).length,
-  })).filter((option) => option.count > 0);
+export function filterEntries(entries: readonly StandingEntry[], filter: LevelFilter): StandingEntry[] {
+  return entries.filter((entry) => filter === 'all' || levelOf(entry.ranking.rating) === filter);
 }
 
 /** „Alle Songs“, „4 Sterne“, „Ohne Sterne“ */
-export function filterTitle(filter: StandingsFilter): string {
+export function filterTitle(filter: LevelFilter): string {
   if (filter === 'all') return 'Alle Songs';
   if (filter === 'unrated') return 'Ohne Sterne';
   return formatCount(filter, 'Stern', 'Sterne');
