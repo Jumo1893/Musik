@@ -196,11 +196,21 @@ const songPairList = z
     }),
   );
 
+/** Sternstufen als „5,4,unrated“ (Abfrageparameter); unrated steht für die Songs ohne Sterne und wird zu null. */
+const levelList = z
+  .string()
+  .trim()
+  .regex(/^(([1-5]|unrated)(,([1-5]|unrated))*)?$/, 'Stufen bitte als „5,4,unrated“ angeben.')
+  .optional()
+  .transform((value) => (value ? value.split(',') : []).map((level) => (level === 'unrated' ? null : Number(level))));
+
 /** Welches Paar als Nächstes? recent: zuletzt gezeigte Paare dieser Runde, das jüngste zuletzt. */
 export const nextPairQuerySchema = z.object({
   recent: songPairList,
   /** In dieser Runde übersprungene Paare („kenne ich zu wenig“) */
   skipped: songPairList,
+  /** Nur Songs aus diesen Stufen; ohne Angabe alle */
+  levels: levelList,
 });
 
 /** Eintrag der Merkliste: freier Text („Interpret – Titel“) oder ein Link. */

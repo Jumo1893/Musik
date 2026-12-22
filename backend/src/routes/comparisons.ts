@@ -33,15 +33,16 @@ export function comparisonsRouter(pool: Pool): Router {
     res.json(overview);
   });
 
-  // GET /api/comparisons/next?recent=12-34,56-78&skipped=… – das Paar, das jetzt am meisten bringt;
-  // { pair: null }, wenn es nichts zu vergleichen gibt.
+  // GET /api/comparisons/next?recent=12-34,56-78&skipped=…&levels=5,4,unrated – das Paar, das jetzt am
+  // meisten bringt, auf Wunsch nur aus bestimmten Stufen; { pair: null }, wenn es nichts zu vergleichen gibt.
   router.get('/next', async (req, res) => {
-    const { recent, skipped } = nextPairQuerySchema.parse(req.query);
+    const { recent, skipped, levels } = nextPairQuerySchema.parse(req.query);
     const { songs, comparisons } = await loadRankingInput(pool);
     const now = new Date();
     // Auch eine neue Runde beginnt möglichst nicht mit den Songs des letzten Vergleichs.
     const last: SongPair[] = comparisons.slice(-1).map((comparison) => [comparison.leftSongId, comparison.rightSongId]);
     const pair = choosePair(songs, rankSongs(songs, comparisons, now), {
+      levels,
       recent: [...last, ...recent],
       skipped,
       asked: askedPairs(comparisons, now),

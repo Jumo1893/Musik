@@ -300,6 +300,8 @@ const NEIGHBOR_POOL = 3;
 const NEIGHBOR_MIN_COMPARISONS = 3;
 /** Ein übersprungenes Paar zählt für beide Songs wie so viele zusätzliche Vergleiche: Sie kommen seltener dran. */
 const SKIP_PENALTY = 2;
+/** Wer Stufen und Songs ohne Sterne auswählt, bekommt bei höchstens so vielen Paaren einen Song ohne Sterne. */
+const UNRATED_SHARE = 0.5;
 /** Wie stark wenige Vergleiche des Gegners gegenüber ähnlicher Stärke zählen */
 const COUNT_WEIGHT = 0.1;
 /** Erst wenn seine Vergleiche zusammen nur noch so viel zählen, gilt ein Paar wieder als neu: nach einem halben Jahr. */
@@ -310,6 +312,8 @@ const REPEAT_WEIGHT = 10;
 export type SongPair = readonly [number, number];
 
 export interface PairOptions {
+  /** Nur Songs aus diesen Sternstufen, null steht für die ohne Sterne; leer: alle Songs */
+  levels: ReadonlyArray<number | null>;
   /** Zuletzt gezeigte Paare (beantwortet oder übersprungen), das jüngste zuletzt */
   recent: readonly SongPair[];
   /** In dieser Runde übersprungene Paare („kenne ich zu wenig“) */
@@ -341,10 +345,12 @@ export function askedPairs(comparisons: readonly ComparisonRecord[], now: Date):
 type Strictness = 'strict' | 'new' | 'relaxed' | 'any';
 
 class PairPicker {
-  private readonly songs: readonly RankingSong[];
   private readonly rankings: ReadonlyMap<number, SongRanking>;
   private readonly options: PairOptions;
+  /** Gewählte Sternstufen; leer heißt alle */
+  private readonly stars: number[];
   private readonly rated: RankingSong[];
+  private readonly withoutStars: RankingSong[];
   private readonly levels = new Map<number, RankingSong[]>();
   private readonly skips = new Map<number, number>();
   private readonly lastPair: SongPair | null;
@@ -352,10 +358,12 @@ class PairPicker {
   private readonly skippedKeys: Set<string>;
 
   constructor(songs: readonly RankingSong[], rankings: ReadonlyMap<number, SongRanking>, options: PairOptions) {
-    this.songs = songs;
     this.rankings = rankings;
     this.options = options;
-    this.rated = songs.filter((song) => song.rating !== null);
+    this.stars = options.levels.filter((level) => level !== null);
+    this.rated = songs.filter((song) => song.rating !== null && (this.stars.length === 0 || this.stars.includes(song.rating)));
+    this.withoutStars =
+      options.levels.length === 0 || options.levels.includes(null) ? songs.filter((song) => song.rating === null) : [];
     for (const song of this.rated) {
       const level = this.levels.get(song.rating!);
       if (level) level.push(song);
@@ -371,11 +379,33 @@ class PairPicker {
   }
 
   pick(): ComparisonPair | null {
+    const unratedFirst = this.options.rng() < this.unratedShare();
     for (const strictness of ['strict', 'new', 'relaxed', 'any'] as const) {
-      const pair = this.unrated(strictness) ?? this.neighbors(strictness) ?? this.withinLevel(strictness);
+      const pair = unratedFirst
+        ? (this.unrated(strictness) ?? this.withStars(strictness))
+        : (this.withStars(strictness) ?? this.unrated(strictness));
       if (pair) return pair;
     }
     return null;
+  }
+
+  /**
+   * Wie oft ein Song ohne Sterne dran ist: ohne Auswahl immer zuerst. Wer dazu Stufen auswählt, will
+   * beides sehen: Dann ist es jedes zweite Paar, bis alle ihren Vorschlag haben, und danach höchstens
+   * so oft, dass jeder Song der Auswahl etwa gleich oft drankommt.
+   */
+  private unratedShare(): number {
+    if (this.stars.length === 0) return 1;
+    if (this.withoutStars.some((song) => this.comparisons(song.id) < SUGGEST_AFTER)) return UNRATED_SHARE;
+    // Sind n von m Songs ohne Sterne und jedes Paar hat zwei Plätze, ist das bei 2n von m Paaren der Fall.
+    const songs = this.withoutStars.length + this.rated.length;
+    return Math.min(UNRATED_SHARE, (2 * this.withoutStars.length) / songs);
+  }
+
+  private withStars(strictness: Strictness): ComparisonPair | null {
+    // Nur „ohne Sterne“ gewählt: Die übrigen Songs sind dann bloß Gegner.
+    if (this.options.levels.length > 0 && this.stars.length === 0) return null;
+    return this.neighbors(strictness) ?? this.withinLevel(strictness);
   }
 
   private strength(id: number): number {
@@ -443,12 +473,18 @@ class PairPicker {
     return best;
   }
 
-  /** Songs ohne Sterne kommen zuerst dran, bis sie genug Vergleiche für einen Vorschlag haben. */
+  /**
+   * Ein Song ohne Sterne gegen einen mit Sternen, die mit den wenigsten Vergleichen zuerst. Ohne
+   * Auswahl reicht es, bis die App Sterne vorschlagen kann; wer sie auswählt, sieht sie auch danach.
+   */
   private unrated(strictness: Strictness): ComparisonPair | null {
     if (this.rated.length === 0) return null;
-    const waiting = this.songs
-      .filter((song) => song.rating === null && this.comparisons(song.id) < SUGGEST_AFTER)
-      .map((song) => ({ song, order: 100 * (this.skips.get(song.id) ?? 0) + this.comparisons(song.id) + 0.5 * this.options.rng() }))
+    // Der Song des letzten Paars stellt sich hinten an, noch weiter hinten stehen übersprungene.
+    const order = (id: number) =>
+      100 * (this.skips.get(id) ?? 0) + (this.inLastPair(id) ? 50 : 0) + this.comparisons(id) + 0.5 * this.options.rng();
+    const waiting = this.withoutStars
+      .filter((song) => this.options.levels.length > 0 || this.comparisons(song.id) < SUGGEST_AFTER)
+      .map((song) => ({ song, order: order(song.id) }))
       .sort((a, b) => a.order - b.order);
 
     for (const { song } of waiting) {
@@ -531,6 +567,8 @@ function median(values: readonly number[]): number {
  * Wählt das Paar, das jetzt am meisten bringt: zuerst Songs ohne Sterne, ab und zu zwei Songs
  * benachbarter Stufen, sonst zwei Songs derselben Stufe mit wenigen Vergleichen und ähnlicher
  * Stärke. Schon verglichene Paare kommen erst wieder, wenn es keine neuen mehr gibt (`repeated`).
+ * Mit `levels` kommen nur Songs aus den gewählten Stufen. Sind das nur die ohne Sterne, treten sie
+ * gegen Songs aller Stufen an, sonst ließe sich nicht sagen, in welche sie gehören.
  * null, wenn es nichts zu vergleichen gibt.
  */
 export function choosePair(

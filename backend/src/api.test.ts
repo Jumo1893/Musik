@@ -687,6 +687,27 @@ describe('API', { skip: unavailable ?? false }, () => {
       assert.equal(broken.body.fields.recent, 'Paare bitte als „12-34,56-78“ angeben.');
     });
 
+    test('schlägt auf Wunsch nur Paare aus bestimmten Stufen vor', async () => {
+      const four = [await createSong({ title: 'A', artist: 'x', rating: 4 }), await createSong({ title: 'B', artist: 'x', rating: 4 })];
+      const five = await createSong({ title: 'C', artist: 'x', rating: 5 });
+      const fresh = await createSong({ title: 'Neu', artist: 'y' });
+      const next = async (levels: string) => {
+        const { status, body } = await api('GET', `/api/comparisons/next?levels=${levels}`);
+        assert.equal(status, 200);
+        return body.pair && [body.pair.leftSongId, body.pair.rightSongId].sort((a, b) => a - b);
+      };
+
+      assert.deepEqual(await next('4'), four.map((song) => song.id));
+      assert.deepEqual(await next('5,unrated'), [five.id, fresh.id]);
+      // Mit 5 Sternen gibt es nur einen Song und mit 3 keinen.
+      assert.equal(await next('5'), null);
+      assert.equal(await next('3'), null);
+
+      const broken = await api('GET', '/api/comparisons/next?levels=6');
+      assert.equal(broken.status, 400);
+      assert.equal(broken.body.fields.levels, 'Stufen bitte als „5,4,unrated“ angeben.');
+    });
+
     test('PATCH /api/songs/:id ändert nur die Bewertung', async () => {
       const song = await createSong({ title: 'Hurt', artist: 'Johnny Cash', rating: 4, energy: 2, categoryIds: [] });
 

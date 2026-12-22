@@ -5,6 +5,7 @@ import {
   categoryInputSchema,
   generatorCriteriaSchema,
   lookupQuerySchema,
+  nextPairQuerySchema,
   playlistInputSchema,
   songInputSchema,
   top5InputSchema,
@@ -278,6 +279,24 @@ describe('top5PeriodParamsSchema', () => {
     assert.deepEqual(messagesOf(() => top5PeriodParamsSchema.parse({ kind: 'week', start: '2026-11-23' })), [
       'Bitte als Zeitraum month, quarter oder year angeben.',
     ]);
+  });
+});
+
+describe('nextPairQuerySchema', () => {
+  test('ohne Angaben: keine gezeigten Paare, alle Stufen', () => {
+    assert.deepEqual(nextPairQuerySchema.parse({}), { recent: [], skipped: [], levels: [] });
+    assert.deepEqual(nextPairQuerySchema.parse({ recent: '', skipped: '', levels: '' }), { recent: [], skipped: [], levels: [] });
+  });
+
+  test('liest Paare und Stufen; „unrated“ steht für Songs ohne Sterne', () => {
+    const query = nextPairQuerySchema.parse({ recent: '12-34,56-78', levels: '5,4,unrated' });
+    assert.deepEqual(query, { recent: [[12, 34], [56, 78]], skipped: [], levels: [5, 4, null] });
+  });
+
+  test('lehnt unbekannte Stufen ab', () => {
+    for (const levels of ['6', '0', '5,', 'alle', '5;4', '4.5']) {
+      assert.equal(nextPairQuerySchema.safeParse({ levels }).success, false, levels);
+    }
   });
 });
 

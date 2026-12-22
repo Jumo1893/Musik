@@ -310,6 +310,7 @@ describe('Vorschläge für andere Sterne', () => {
 describe('Paare wählen', () => {
   function pairOf(songs: RankingSong[], comparisons: ComparisonRecord[], options: Partial<PairOptions> = {}) {
     return choosePair(songs, rankSongs(songs, comparisons, NOW), {
+      levels: [],
       recent: [],
       skipped: [],
       asked: askedPairs(comparisons, NOW),
@@ -455,6 +456,81 @@ describe('Paare wählen', () => {
     // Meistens bleibt es bei Paaren innerhalb einer Stufe.
     const kinds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((seed) => pairOf([...three, ...four], comparisons, { rng: createRng(seed) })!.kind);
     assert.ok(kinds.filter((kind) => kind === 'level').length >= 6, kinds.join(', '));
+  });
+
+  test('wartet noch ein anderer Song ohne Sterne, kommt derselbe nicht zweimal hintereinander', () => {
+    const songs = [...level(4, 1, 4), ...level(null, 50, 2)];
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const pair = pairOf(songs, [beat(1, 51)], { recent: [[50, 2]], rng: createRng(seed) });
+      assert.ok([pair!.leftSongId, pair!.rightSongId].includes(51), `Seed ${seed}`);
+    }
+  });
+
+  describe('nur aus gewählten Stufen', () => {
+    const three = level(3, 1, 4);
+    const four = level(4, 10, 4);
+    const five = level(5, 20, 4);
+    const fresh = level(null, 50, 2);
+    const songs = [...three, ...four, ...five, ...fresh];
+    const ratings = new Map(songs.map((song) => [song.id, song.rating]));
+
+    /** Die Sterne der beiden Songs über viele Ziehungen, etwa „4 5“ oder „ohne 5“, mit ihrer Häufigkeit */
+    function drawn(levels: PairOptions['levels'], comparisons: ComparisonRecord[] = [], draws = 200): Map<string, number> {
+      const counts = new Map<string, number>();
+      for (let seed = 1; seed <= draws; seed++) {
+        const pair = pairOf(songs, comparisons, { levels, rng: createRng(seed) })!;
+        const sorted = [pair.leftSongId, pair.rightSongId].map((id) => ratings.get(id) ?? 0).sort((a, b) => a - b);
+        const stars = sorted.map((rating) => rating || 'ohne').join(' ');
+        counts.set(stars, (counts.get(stars) ?? 0) + 1);
+      }
+      return counts;
+    }
+
+    /** Fünf Vergleiche für jeden Song ohne Sterne: Die App kann ihm Sterne vorschlagen. */
+    const suggested = fresh.flatMap(({ id }) => [1, 10, 11, 12, 13].map((opponent) => beat(id, opponent)));
+
+    test('eine Stufe: nur Songs mit so vielen Sternen, auch wenn welche ohne Sterne warten', () => {
+      assert.deepEqual([...drawn([5]).keys()], ['5 5']);
+      assert.deepEqual([...drawn([3]).keys()], ['3 3']);
+    });
+
+    test('eine Stufe und die ohne Sterne: beides gemischt, je etwa die Hälfte', () => {
+      const pairs = drawn([5, null]);
+      assert.deepEqual([...pairs.keys()].sort(), ['5 5', 'ohne 5']);
+      assert.ok(pairs.get('ohne 5')! > 70 && pairs.get('ohne 5')! < 130, `${pairs.get('ohne 5')} von 200`);
+    });
+
+    test('wer die ohne Sterne auswählt, sieht sie auch nach dem fünften Vergleich noch', () => {
+      assert.ok(![...drawn([], suggested).keys()].some((stars) => stars.startsWith('ohne')));
+      assert.deepEqual([...drawn([5, null], suggested).keys()].sort(), ['5 5', 'ohne 5']);
+    });
+
+    test('haben die ohne Sterne ihren Vorschlag, kommt jeder Song etwa gleich oft dran', () => {
+      // 2 von 14 Songs ohne Sterne: Bei gleich vielen Auftritten je Song sind sie in 4 von 14 Paaren.
+      const pairs = drawn([5, 4, 3, null], suggested);
+      const unrated = [...pairs].filter(([stars]) => stars.startsWith('ohne')).reduce((sum, [, count]) => sum + count, 0);
+      assert.ok(unrated > 35 && unrated < 80, `${unrated} von 200`);
+    });
+
+    test('nur die ohne Sterne: Sie treten gegen Songs aller Stufen an, sonst fänden sie ihre nicht', () => {
+      // 50 hat dreimal gewonnen, 51 dreimal verloren: Der eine trifft auf 5 Sterne, der andere auf 3.
+      const pairs = drawn([null], [beat(50, 1), beat(50, 10), beat(50, 20), beat(1, 51), beat(2, 51), beat(3, 51)]);
+      assert.deepEqual([...pairs.keys()].sort(), ['ohne 3', 'ohne 5']);
+    });
+
+    test('Grenzfälle gibt es nur zwischen gewählten Stufen', () => {
+      const order = (ids: number[]) => ids.flatMap((id, i) => ids.slice(i + 1).map((other) => beat(id, other, 200)));
+      const comparisons = [three, four, five].flatMap((songsOfLevel) => order(songsOfLevel.map((song) => song.id)));
+      assert.deepEqual([...drawn([5, 4], comparisons).keys()].sort(), ['4 4', '4 5', '5 5']);
+      assert.deepEqual([...drawn([5, 3], comparisons).keys()].sort(), ['3 3', '5 5']);
+    });
+
+    test('gibt die Auswahl nichts her, gibt es kein Paar', () => {
+      assert.equal(pairOf([...level(5, 1, 1), ...level(4, 2, 5)], [], { levels: [5] }), null);
+      assert.equal(pairOf(level(4, 1, 5), [], { levels: [null] }), null);
+      // Ein einziger Song mit 5 Sternen reicht, wenn die ohne Sterne dabei sind.
+      assert.equal(pairOf([...level(5, 1, 1), ...level(null, 50, 1)], [], { levels: [5, null] })?.kind, 'unrated');
+    });
   });
 
   test('nie ein Song gegen sich selbst, und beide Seiten kommen vor', () => {
