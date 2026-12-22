@@ -5,6 +5,8 @@ import { formatCount } from './format.ts';
 
 /** Ab so vielen Vergleichen schlägt die App andere bzw. erste Sterne vor (wie im Backend). */
 export const SUGGEST_AFTER = 5;
+/** Ab etwa so vielen Vergleichen je Song ist eine Reihenfolge brauchbar. */
+export const USABLE_AFTER = 6;
 
 /** „1 Stern“, „4 Sternen“ (nach „mit“) */
 export function starsDative(rating: number): string {
@@ -94,8 +96,8 @@ export function forgetPair(pairs: readonly Pair[], pair: Pair): Pair[] {
   return index === -1 ? [...pairs] : [...pairs.slice(0, index), ...pairs.slice(index + 1)];
 }
 
-export interface LevelProgress {
-  rating: number;
+/** Wie viele Songs schon verglichen sind und wie oft */
+export interface Progress {
   songs: number;
   /** Songs mit mindestens einem Vergleich */
   compared: number;
@@ -103,19 +105,25 @@ export interface LevelProgress {
   averageComparisons: number;
 }
 
+export interface LevelProgress extends Progress {
+  rating: number;
+}
+
+export function progressOf(rankings: readonly SongRanking[]): Progress {
+  const total = rankings.reduce((sum, ranking) => sum + ranking.comparisons, 0);
+  return {
+    songs: rankings.length,
+    compared: rankings.filter((ranking) => ranking.comparisons > 0).length,
+    averageComparisons: rankings.length > 0 ? total / rankings.length : 0,
+  };
+}
+
 /** Stand der Reihenfolge je Sternstufe, die höchste zuerst; leere Stufen fallen weg. */
 export function levelProgress(rankings: readonly SongRanking[]): LevelProgress[] {
   const levels: LevelProgress[] = [];
   for (let rating = 5; rating >= 1; rating--) {
     const level = rankings.filter((ranking) => ranking.rating === rating);
-    if (level.length === 0) continue;
-    const total = level.reduce((sum, ranking) => sum + ranking.comparisons, 0);
-    levels.push({
-      rating,
-      songs: level.length,
-      compared: level.filter((ranking) => ranking.comparisons > 0).length,
-      averageComparisons: total / level.length,
-    });
+    if (level.length > 0) levels.push({ rating, ...progressOf(level) });
   }
   return levels;
 }

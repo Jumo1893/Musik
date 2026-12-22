@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, Play, Scale, Undo2 } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useMatch } from 'react-router';
 import { api, errorMessage } from '../api.ts';
 import { PreviewButton, YoutubeEmbed } from '../components/PreviewPlayer.tsx';
 import { SongFormDialog } from '../components/SongFormDialog.tsx';
-import { Artwork, EmptyState, ErrorNote, LoadingNote, PageHeader, Stars } from '../components/ui.tsx';
+import { StandingsView } from '../components/StandingsView.tsx';
+import { Artwork, EmptyState, ErrorNote, LoadingNote, PageHeader, Stars, ViewTabs } from '../components/ui.tsx';
 import { formatCount, formatDecimal } from '../lib/format.ts';
 import { extractAppleTrackId, extractYoutubeId } from '../lib/links.ts';
 import { stopPreview } from '../lib/preview.ts';
@@ -19,6 +20,7 @@ import {
   type CompareAction,
   type Pair,
 } from '../lib/ranking.ts';
+import type { StandingsFilter } from '../lib/standings.ts';
 import {
   useAddComparison,
   useById,
@@ -42,6 +44,8 @@ interface Round {
 }
 
 const NEW_ROUND: Round = { recent: [], skipped: [], answered: 0, last: null };
+
+const STANDINGS_PATH = '/vergleichen/zwischenstand';
 
 function pairOf(pair: ComparisonPair): Pair {
   return [pair.leftSongId, pair.rightSongId];
@@ -67,6 +71,8 @@ function keepFocus(event: MouseEvent) {
 /**
  * Vergleichen (E3): zwei Songs nebeneinander, man sagt nur, welchen man lieber hört. Daraus
  * entsteht eine Reihenfolge innerhalb jeder Sternstufe; der Generator und die Songliste nutzen sie.
+ * Der Zwischenstand ist eine zweite Ansicht derselben Seite: Wer zurückkommt, macht mit demselben
+ * Paar und derselben Runde weiter.
  */
 export function ComparePage() {
   const songs = useSongs();
@@ -76,6 +82,8 @@ export function ComparePage() {
   const addComparison = useAddComparison();
   const removeComparison = useRemoveComparison();
 
+  const standingsOpen = useMatch(STANDINGS_PATH) !== null;
+  const [standingsFilter, setStandingsFilter] = useState<StandingsFilter>('all');
   const [round, setRound] = useState<Round>(NEW_ROUND);
   /** undefined: wird geladen; null: es gibt nichts zu vergleichen */
   const [pair, setPair] = useState<ComparisonPair | null | undefined>(undefined);
@@ -94,7 +102,7 @@ export function ComparePage() {
     return (await api.comparisons.next(recent, skipped)).pair;
   }
 
-  // Erstes Paar beim Öffnen der Seite; die Hörprobe endet beim Verlassen.
+  // Erstes Paar beim Öffnen der Seite
   useEffect(() => {
     let cancelled = false;
     fetchNext([], [])
@@ -106,9 +114,11 @@ export function ComparePage() {
       });
     return () => {
       cancelled = true;
-      stopPreview();
     };
   }, []);
+
+  // Die Hörprobe endet beim Wechsel der Ansicht und beim Verlassen der Seite.
+  useEffect(() => stopPreview, [standingsOpen]);
 
   // Während man überlegt, steht das nächste Paar schon bereit – danach geht es ohne Wartezeit weiter.
   useEffect(() => {
@@ -218,7 +228,7 @@ export function ComparePage() {
     else if (action.type === 'undo') undo();
     else end();
   };
-  const keysActive = pair !== undefined && pair !== null && !ended && editing === null;
+  const keysActive = pair !== undefined && pair !== null && !ended && editing === null && !standingsOpen;
   useEffect(() => {
     if (!keysActive) return;
     function handleKey(event: KeyboardEvent) {
@@ -322,12 +332,25 @@ export function ComparePage() {
     <>
       <PageHeader
         title="Vergleichen"
-        subtitle="Welchen von beiden hörst du lieber? Aus deinen Antworten entsteht eine Reihenfolge innerhalb jeder Sternstufe – für den Generator und die Sortierung der Songliste."
+        subtitle="Welchen von beiden hörst du lieber? Daraus entsteht eine Reihenfolge je Sternstufe."
       />
-      {error !== null && pair !== undefined && <ErrorNote error={error} />}
-      {content}
-      {suggestions.length > 0 && (
-        <SuggestionList entries={suggestions} songsById={songsById} onOpen={(song) => setEditing(song)} />
+      <ViewTabs
+        label="Vergleichen oder Zwischenstand"
+        tabs={[
+          { label: 'Vergleichen', to: '/vergleichen', active: !standingsOpen },
+          { label: 'Zwischenstand', to: STANDINGS_PATH, active: standingsOpen },
+        ]}
+      />
+      {standingsOpen ? (
+        <StandingsView filter={standingsFilter} onFilter={setStandingsFilter} onOpen={(song) => setEditing(song)} />
+      ) : (
+        <>
+          {error !== null && pair !== undefined && <ErrorNote error={error} />}
+          {content}
+          {suggestions.length > 0 && (
+            <SuggestionList entries={suggestions} songsById={songsById} onOpen={(song) => setEditing(song)} />
+          )}
+        </>
       )}
       {editing && <SongFormDialog song={editing} onClose={() => setEditing(null)} />}
     </>
@@ -484,6 +507,10 @@ function RoundSummary({ round, rankings, comparisonCount, canContinue, onContinu
             Weiter vergleichen
           </button>
         )}
+        {/* Auf dem Handy steht dieser Knopf weit unten, die Rangliste soll oben beginnen. */}
+        <Link className="button" to={STANDINGS_PATH} onClick={() => window.scrollTo(0, 0)}>
+          Zwischenstand ansehen
+        </Link>
         {onUndo && (
           <button type="button" className="button" disabled={busy} onClick={onUndo}>
             <Undo2 size={16} aria-hidden />

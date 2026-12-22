@@ -31,7 +31,7 @@ export function App() {
         <Route path="songs" element={<SongsPage />} />
         <Route path="songs/erscheinungsjahre" element={<ReleaseYearsPage />} />
         <Route path="merkliste" element={<MerklistePage />} />
-        <Route path="vergleichen" element={<ComparePage />} />
+        <Route path="vergleichen/zwischenstand?" element={<ComparePage />} />
         <Route path="top5" element={<Top5Page />} />
         <Route path="top5/:week" element={<Top5Page />} />
         <Route path="top5/monat/:period?" element={<Top5PeriodPage kind="month" />} />
