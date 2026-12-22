@@ -987,7 +987,7 @@ Beim Umsetzen des Zwischenstands:
 | Gleiche Bilanz, anderer Platz | Vier Songs mit 3 Sternen und je zwei Siegen stehen auf Platz 1 bis 4, weil ein Sieg gegen einen starken Song mehr zählt | Gewollt; „So entsteht die Reihenfolge“ im Zwischenstand erklärt es |
 | Umschalter am Handy | Bei 360 × 740 px rutschten die Antwortknöpfe unter den Rand | Untertitel der Seite auf zwei Zeilen gekürzt, die Knöpfe sind wieder ganz zu sehen |
 | Tasten nach einem Klick auf einen Link | Wer „Vergleichen“ über die Navigation öffnete, dessen Leertaste scrollte, statt zu überspringen, und die Rücktaste nahm nichts zurück | Behoben; ausgenommen ist nur die Leertaste auf einem fokussierten Knopf |
-| Tabelle nach „Beenden“ | Bei 360 px Breite ragt die Spalte „Vergleiche je Song“ über den Rand, schon seit E3 | Offen |
+| Tabelle nach „Beenden“ | Bei 360 px Breite ragte die Spalte „Vergleiche je Song“ über den Rand, schon seit E3 | Behoben: Auf dem Handy brechen die Überschriften um, und die Spalten rücken zusammen. Ab 340 px passt die Tabelle in die Karte |
 
 ## Prüfungen vom 25.11.2026
 

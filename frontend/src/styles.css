@@ -3839,6 +3839,31 @@ code {
     white-space: normal;
   }
 
+  /* Die Überschriften brechen um, sonst wäre die Tabelle breiter als das Handy. */
+  .compare-progress th,
+  .compare-progress td {
+    padding-right: 6px;
+    padding-left: 6px;
+  }
+
+  .compare-progress th {
+    vertical-align: bottom;
+  }
+
+  .compare-progress th.cell-number {
+    white-space: normal;
+  }
+
+  .compare-progress th:first-child,
+  .compare-progress td:first-child {
+    padding-left: 0;
+  }
+
+  .compare-progress th:last-child,
+  .compare-progress td:last-child {
+    padding-right: 0;
+  }
+
   .standings-card {
     padding: 14px 12px 4px;
   }
