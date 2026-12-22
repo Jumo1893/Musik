@@ -7,7 +7,7 @@ import { Link } from 'react-router';
 import { PERIOD_KINDS, periodOfWeek, periodPath, type PeriodKind } from '../lib/periods.ts';
 import { top5Path, type Top5Lists } from '../lib/top5.ts';
 import type { Song } from '../types.ts';
-import { Artwork, PageHeader } from './ui.tsx';
+import { Artwork, PageHeader, ViewTabs } from './ui.tsx';
 
 /** So viele andere Zeiträume zeigt der Verlauf, bevor er sich aufklappen lässt. */
 const HISTORY_PREVIEW = 6;
@@ -24,11 +24,11 @@ interface Top5HeaderProps {
 /** Überschrift der Seite und die Wahl zwischen Woche, Monat, Quartal und Jahr */
 export function Top5Header({ active, week, currentWeek }: Top5HeaderProps) {
   const tabs = [
-    { key: 'week', label: 'Woche', to: top5Path(week, currentWeek) },
+    { label: 'Woche', to: top5Path(week, currentWeek), active: active === 'week' },
     ...PERIOD_KINDS.map((kind) => ({
-      key: kind,
       label: PERIOD_NAMES[kind],
       to: periodPath(kind, periodOfWeek(kind, week), currentWeek),
+      active: active === kind,
     })),
   ];
   return (
@@ -37,13 +37,7 @@ export function Top5Header({ active, week, currentWeek }: Top5HeaderProps) {
         title="Top 5"
         subtitle="Jede Woche deine fünf Lieblingssongs in deiner Reihenfolge, dazu Honorable Mentions. Daraus entstehen die Top 5 für Monat, Quartal und Jahr."
       />
-      <nav className="top5-kinds" aria-label="Woche, Monat, Quartal oder Jahr">
-        {tabs.map(({ key, label, to }) => (
-          <Link key={key} to={to} aria-current={key === active ? 'page' : undefined}>
-            {label}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs label="Woche, Monat, Quartal oder Jahr" tabs={tabs} />
     </>
   );
 }

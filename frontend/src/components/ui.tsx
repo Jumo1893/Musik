@@ -2,6 +2,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { CircleAlert, Music, Star } from 'lucide-react';
+import { Link } from 'react-router';
 import { errorMessage } from '../api.ts';
 import type { Category } from '../types.ts';
 
@@ -14,6 +15,25 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
       </div>
       {actions && <div className="page-actions">{actions}</div>}
     </header>
+  );
+}
+
+export interface ViewTab {
+  label: string;
+  to: string;
+  active: boolean;
+}
+
+/** Wahl zwischen den Ansichten einer Seite, etwa Woche, Monat, Quartal und Jahr. Jede hat ihre eigene Adresse. */
+export function ViewTabs({ label, tabs }: { label: string; tabs: readonly ViewTab[] }) {
+  return (
+    <nav className="view-tabs" aria-label={label}>
+      {tabs.map((tab) => (
+        <Link key={tab.label} to={tab.to} aria-current={tab.active ? 'page' : undefined}>
+          {tab.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
