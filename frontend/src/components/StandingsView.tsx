@@ -31,9 +31,11 @@ interface StandingsViewProps {
   filter: StandingsFilter;
   onFilter: (filter: StandingsFilter) => void;
   onOpen: (song: Song) => void;
+  /** Zeigt die einzelnen Vergleiche eines Songs. */
+  onHistory: (song: Song) => void;
 }
 
-export function StandingsView({ filter, onFilter, onOpen }: StandingsViewProps) {
+export function StandingsView({ filter, onFilter, onOpen, onHistory }: StandingsViewProps) {
   const songs = useSongs();
   const ranking = useRanking();
   const entries = useMemo(
@@ -96,6 +98,7 @@ export function StandingsView({ filter, onFilter, onOpen }: StandingsViewProps) 
           <ul>
             <li>Ein Sieg gegen einen starken Song zählt mehr als einer gegen einen schwachen, ein neuer mehr als ein alter.</li>
             <li>Songs mit demselben Stand teilen sich die Plätze.</li>
+            <li>Ein Klick auf die Bilanz („2 gewonnen“) zeigt die einzelnen Vergleiche; dort lässt sich jede Antwort ändern.</li>
             <li>Noch nicht verglichene Songs stehen da, wo ihre Sterne sie hinsetzen.</li>
             <li>Der Generator und die Songliste („Beste Bewertung“) nutzen die Reihenfolge innerhalb jeder Sternstufe.</li>
           </ul>
@@ -108,9 +111,12 @@ export function StandingsView({ filter, onFilter, onOpen }: StandingsViewProps) 
               compared={group.compared}
               waiting={group.waiting}
               onOpen={onOpen}
+              onHistory={onHistory}
             />
           ))}
-          {unplaced.length > 0 && <StandingRow place={null} compared={[]} waiting={unplaced} onOpen={onOpen} />}
+          {unplaced.length > 0 && (
+            <StandingRow place={null} compared={[]} waiting={unplaced} onOpen={onOpen} onHistory={onHistory} />
+          )}
         </ol>
       </section>
     </div>
@@ -123,10 +129,11 @@ interface StandingRowProps {
   compared: StandingEntry[];
   waiting: StandingEntry[];
   onOpen: (song: Song) => void;
+  onHistory: (song: Song) => void;
 }
 
 /** Ein Platz der Rangliste oder mehrere, die sich Songs mit demselben Stand teilen */
-function StandingRow({ place, compared, waiting, onOpen }: StandingRowProps) {
+function StandingRow({ place, compared, waiting, onOpen, onHistory }: StandingRowProps) {
   const folded = waiting.length > WAITING_SHOWN;
   const listed = folded ? compared : [...compared, ...waiting];
   return (
@@ -136,11 +143,11 @@ function StandingRow({ place, compared, waiting, onOpen }: StandingRowProps) {
         {place ?? <span aria-hidden>–</span>}
       </span>
       <div className="standing-songs">
-        {listed.length > 0 && <SongList entries={listed} onOpen={onOpen} />}
+        {listed.length > 0 && <SongList entries={listed} onOpen={onOpen} onHistory={onHistory} />}
         {folded && (
           <details>
             <summary>{describeWaiting(waiting)}</summary>
-            <SongList entries={waiting} onOpen={onOpen} />
+            <SongList entries={waiting} onOpen={onOpen} onHistory={onHistory} />
           </details>
         )}
       </div>
@@ -148,7 +155,13 @@ function StandingRow({ place, compared, waiting, onOpen }: StandingRowProps) {
   );
 }
 
-function SongList({ entries, onOpen }: { entries: StandingEntry[]; onOpen: (song: Song) => void }) {
+interface SongListProps {
+  entries: StandingEntry[];
+  onOpen: (song: Song) => void;
+  onHistory: (song: Song) => void;
+}
+
+function SongList({ entries, onOpen, onHistory }: SongListProps) {
   return (
     <ul>
       {entries.map(({ song, ranking }) => (
@@ -162,7 +175,19 @@ function SongList({ entries, onOpen }: { entries: StandingEntry[]; onOpen: (song
           </div>
           <div className="standing-state">
             <StandingStars ranking={ranking} />
-            <span>{describeRecord(ranking)}</span>
+            {ranking.comparisons > 0 ? (
+              <button
+                type="button"
+                className="link-button standing-record"
+                title="Vergleiche ansehen und ändern"
+                onClick={() => onHistory(song)}
+              >
+                {describeRecord(ranking)}
+                <span className="visually-hidden"> – Vergleiche von „{song.title}“</span>
+              </button>
+            ) : (
+              <span>{describeRecord(ranking)}</span>
+            )}
           </div>
           <SongPreviewButton song={song} />
           <SongPreviewVideo song={song} />

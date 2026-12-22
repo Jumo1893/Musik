@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { Category, CategoryKind, GeneratorCriteria, GenreInfo, Song, SongRanking, Top5Week } from '../types.ts';
+import type { Category, CategoryKind, ComparisonResult, GeneratorCriteria, GenreInfo, Song, SongRanking, Top5Week } from '../types.ts';
 import {
   countFeatures,
   describeShare,
@@ -43,11 +43,16 @@ import {
 import {
   compareActionForKey,
   describePlace,
+  describeStanding,
   describeSuggestion,
   forgetPair,
   levelProgress,
+  opponentOf,
+  outcomeOf,
+  OUTCOMES,
   rankedRatingOf,
   rememberPair,
+  resultFor,
 } from './ranking.ts';
 import { librarySuggestions, type SuggestionTarget } from './suggestions.ts';
 import {
@@ -1051,6 +1056,27 @@ describe('Vergleichen', () => {
     expect(describePlace(ranking({ songId: 1 }))).toBe('Noch nicht verglichen');
     expect(describePlace(ranking({ songId: 1, rating: null, levelSize: null, rankedRating: null }))).toBeNull();
     expect(describePlace(undefined)).toBeNull();
+  });
+
+  test('describeStanding nennt den Platz und bei Songs ohne Sterne die Stufe, zu der sie bisher passen', () => {
+    const rated = ranking({ songId: 1, rating: 4, place: 3, placeTo: 7, levelSize: 50, comparisons: 2 });
+    expect(describeStanding(rated)).toBe('Platz 3–7 von 50 mit 4 Sternen (2 Vergleiche)');
+    const unrated = ranking({ songId: 1, rating: null, place: null, placeTo: null, levelSize: null, rankedRating: null, comparisons: 1 });
+    expect(describeStanding({ ...unrated, estimatedRating: 4 })).toBe('Ohne Sterne, bisher eher 4 ★ (1 Vergleich)');
+    expect(describeStanding({ ...unrated, comparisons: 0, estimatedRating: null })).toBe('Ohne Sterne, noch nicht verglichen');
+  });
+
+  test('die Historie zeigt jeden Vergleich aus Sicht des Songs, egal auf welcher Seite er stand', () => {
+    const comparison = (result: ComparisonResult) => ({ leftSongId: 1, rightSongId: 2, result });
+    expect([opponentOf(comparison('left'), 1), opponentOf(comparison('left'), 2)]).toEqual([2, 1]);
+    expect((['left', 'equal', 'right'] as const).map((result) => outcomeOf(comparison(result), 1))).toEqual(['won', 'drawn', 'lost']);
+    expect((['left', 'equal', 'right'] as const).map((result) => outcomeOf(comparison(result), 2))).toEqual(['lost', 'drawn', 'won']);
+    // Umgekehrt führt jede Wahl zu der Antwort, die danach genau so angezeigt wird.
+    for (const songId of [1, 2]) {
+      for (const { outcome } of OUTCOMES) {
+        expect(outcomeOf(comparison(resultFor(comparison('left'), songId, outcome)), songId)).toBe(outcome);
+      }
+    }
   });
 
   test('describeSuggestion begründet Vorschläge in beide Richtungen und für Songs ohne Sterne', () => {

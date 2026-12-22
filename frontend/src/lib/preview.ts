@@ -8,7 +8,7 @@ import type { PreviewSource } from './links.ts';
 let audio: HTMLAudioElement | null = null;
 /** Adresse der Hörprobe, die gerade läuft */
 let playing: string | null = null;
-/** Video, dessen Player in einer Liste gerade offen ist */
+/** Video, dessen Player in einer Liste gerade offen ist; steht derselbe Song mehrfach da, samt der Stelle */
 let video: string | null = null;
 /** Apple-Music-Link, dessen Hörprobe gesucht wird und danach starten soll */
 let wanted: string | null = null;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, Play, Scale, Undo2 } from 'lucide-react';
 import { Link, useMatch } from 'react-router';
 import { api, errorMessage } from '../api.ts';
+import { ComparisonHistoryDialog } from '../components/ComparisonHistoryDialog.tsx';
 import { PreviewButton, YoutubeEmbed } from '../components/PreviewPlayer.tsx';
 import { SongFormDialog } from '../components/SongFormDialog.tsx';
 import { StandingsView } from '../components/StandingsView.tsx';
@@ -38,12 +39,13 @@ interface Round {
   recent: Pair[];
   /** Übersprungene Paare („kenne ich zu wenig“) */
   skipped: Pair[];
-  answered: number;
+  /** Die Vergleiche dieser Runde; was zurückgenommen oder in der Historie gelöscht wurde, zählt nicht mehr */
+  answered: number[];
   /** Letzte Antwort, um sie zurückzunehmen */
   last: { comparison: Comparison; pair: ComparisonPair } | null;
 }
 
-const NEW_ROUND: Round = { recent: [], skipped: [], answered: 0, last: null };
+const NEW_ROUND: Round = { recent: [], skipped: [], answered: [], last: null };
 
 const STANDINGS_PATH = '/vergleichen/zwischenstand';
 
@@ -91,6 +93,8 @@ export function ComparePage() {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Song | null>(null);
+  /** Der Song, dessen einzelne Vergleiche gerade zu sehen sind */
+  const [history, setHistory] = useState<Song | null>(null);
   /** Läuft gerade eine Antwort? Verhindert doppelte Antworten bei gehaltener Taste oder Doppelklick. */
   const working = useRef(false);
   /** Das nächste Paar, schon geladen, während man noch überlegt */
@@ -168,7 +172,7 @@ export function ComparePage() {
       const next: Round = {
         ...roundRef.current,
         recent: rememberPair(roundRef.current.recent, pairOf(current)),
-        answered: roundRef.current.answered + 1,
+        answered: [...roundRef.current.answered, comparison.id],
         last: { comparison, pair: current },
       };
       setRound(next);
@@ -200,12 +204,26 @@ export function ComparePage() {
       setRound({
         ...roundRef.current,
         recent: forgetPair(roundRef.current.recent, pairOf(last.pair)),
-        answered: roundRef.current.answered - 1,
+        answered: roundRef.current.answered.filter((id) => id !== last.comparison.id),
         last: null,
       });
       setEnded(false);
       setPair(last.pair);
     });
+  }
+
+  /** Was in der Historie geändert oder gelöscht wird, gilt auch für diese Runde und „Rückgängig“. */
+  function syncRound(id: number, changed: Comparison | null) {
+    setRound((current) => ({
+      ...current,
+      answered: changed ? current.answered : current.answered.filter((answered) => answered !== id),
+      last: current.last?.comparison.id === id ? changed && { ...current.last, comparison: changed } : current.last,
+    }));
+  }
+
+  function openHistory(song: Song) {
+    stopPreview();
+    setHistory(song);
   }
 
   function end() {
@@ -228,7 +246,7 @@ export function ComparePage() {
     else if (action.type === 'undo') undo();
     else end();
   };
-  const keysActive = pair !== undefined && pair !== null && !ended && editing === null && !standingsOpen;
+  const keysActive = pair !== undefined && pair !== null && !ended && editing === null && history === null && !standingsOpen;
   useEffect(() => {
     if (!keysActive) return;
     function handleKey(event: KeyboardEvent) {
@@ -342,17 +360,28 @@ export function ComparePage() {
         ]}
       />
       {standingsOpen ? (
-        <StandingsView filter={standingsFilter} onFilter={setStandingsFilter} onOpen={(song) => setEditing(song)} />
+        <StandingsView
+          filter={standingsFilter}
+          onFilter={setStandingsFilter}
+          onOpen={(song) => setEditing(song)}
+          onHistory={openHistory}
+        />
       ) : (
         <>
           {error !== null && pair !== undefined && <ErrorNote error={error} />}
           {content}
           {suggestions.length > 0 && (
-            <SuggestionList entries={suggestions} songsById={songsById} onOpen={(song) => setEditing(song)} />
+            <SuggestionList
+              entries={suggestions}
+              songsById={songsById}
+              onOpen={(song) => setEditing(song)}
+              onHistory={openHistory}
+            />
           )}
         </>
       )}
       {editing && <SongFormDialog song={editing} onClose={() => setEditing(null)} />}
+      {history && <ComparisonHistoryDialog song={history} onClose={() => setHistory(null)} onEdited={syncRound} />}
     </>
   );
 }
@@ -435,9 +464,9 @@ function RoundStatus({ round, songsById, onUndo, busy }: { round: Round; songsBy
   })();
   return (
     <p className="compare-status" role="status">
-      {round.answered === 0 && round.skipped.length === 0
+      {round.answered.length === 0 && round.skipped.length === 0
         ? 'Tipp: Mit den Pfeiltasten geht es am schnellsten.'
-        : `Diese Runde: ${formatCount(round.answered, 'Vergleich', 'Vergleiche')}${round.skipped.length > 0 ? `, ${round.skipped.length} übersprungen` : ''}`}
+        : `Diese Runde: ${formatCount(round.answered.length, 'Vergleich', 'Vergleiche')}${round.skipped.length > 0 ? `, ${round.skipped.length} übersprungen` : ''}`}
       {lastText && (
         <>
           {' · Zuletzt: '}
@@ -469,7 +498,7 @@ function RoundSummary({ round, rankings, comparisonCount, canContinue, onContinu
     <section className="card compare-summary" aria-labelledby="compare-summary-title">
       <h2 id="compare-summary-title">Runde beendet</h2>
       <p>
-        {formatCount(round.answered, 'Vergleich', 'Vergleiche')}
+        {formatCount(round.answered.length, 'Vergleich', 'Vergleiche')}
         {round.skipped.length > 0 ? `, ${round.skipped.length} übersprungen` : ''}
         {comparisonCount !== null && ` · insgesamt ${formatCount(comparisonCount, 'Vergleich', 'Vergleiche')}`}
       </p>
@@ -529,10 +558,11 @@ interface SuggestionListProps {
   entries: SongRanking[];
   songsById: Map<number, Song>;
   onOpen: (song: Song) => void;
+  onHistory: (song: Song) => void;
 }
 
 /** Vorschläge für andere Sterne. Übernommen wird nur, was man selbst bestätigt. */
-function SuggestionList({ entries, songsById, onOpen }: SuggestionListProps) {
+function SuggestionList({ entries, songsById, onOpen, onHistory }: SuggestionListProps) {
   const setRating = useSetRating();
   return (
     <section className="compare-suggestions" aria-labelledby="compare-suggestions-title">
@@ -556,7 +586,14 @@ function SuggestionList({ entries, songsById, onOpen }: SuggestionListProps) {
                 </span>
                 <span className="song-sub">
                   {song.rating === null ? 'ohne Sterne' : `${song.rating} ★`} → {suggestion.rating} ★:{' '}
-                  {describeSuggestion(suggestion, song.rating)}
+                  <button
+                    type="button"
+                    className="link-button"
+                    title="Vergleiche ansehen und ändern"
+                    onClick={() => onHistory(song)}
+                  >
+                    {describeSuggestion(suggestion, song.rating)}
+                  </button>
                 </span>
               </span>
               <span className="note-actions">

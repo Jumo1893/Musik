@@ -34,6 +34,7 @@ export const queryKeys = {
   config: ['config'],
   merkliste: ['merkliste'],
   ranking: ['ranking'],
+  comparisons: ['comparisons'],
   settings: ['settings'],
   top5: ['top5'],
   top5Periods: ['top5-periods'],
@@ -117,24 +118,53 @@ export function useRankingBySong(): Map<number, SongRanking> {
   return useMemo(() => new Map((ranking.data?.songs ?? []).map((entry) => [entry.songId, entry])), [ranking.data]);
 }
 
+/** Historie eines Songs: alle Vergleiche, in denen er vorkam, der jüngste zuerst */
+export function useComparisonsOf(songId: number) {
+  return useQuery({ queryKey: [...queryKeys.comparisons, songId], queryFn: () => api.comparisons.of(songId) });
+}
+
 /**
- * Speichert eine Antwort beim Vergleichen. Danach ändert sich nur die Reihenfolge; Songs,
+ * Nach einer Antwort ändern sich nur die Reihenfolge und die Historie der beiden Songs; Songs,
  * Kategorien und Playlists bleiben, wie sie sind, und werden nicht neu geladen.
  */
+async function refreshComparisons(queryClient: QueryClient): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.ranking }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.comparisons }),
+  ]);
+}
+
+/** Speichert eine Antwort beim Vergleichen. */
 export function useAddComparison() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: { leftSongId: number; rightSongId: number; result: ComparisonResult }) => api.comparisons.add(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.ranking }),
+    onSuccess: () => refreshComparisons(queryClient),
   });
 }
 
-/** Nimmt eine Antwort zurück. */
+// Schlägt das Ändern oder Löschen fehl, gibt es den Vergleich vielleicht nicht mehr. Neu geladen wird
+// dann im Hintergrund, damit die Fehlermeldung nicht darauf wartet.
+
+/** Ändert eine Antwort nachträglich. Entscheidet man sich schnell noch einmal um, gilt die letzte Wahl. */
+export function useUpdateComparison() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, result }: { id: number; result: ComparisonResult }) => api.comparisons.update(id, result),
+    // Eine Änderung nach der anderen, sonst könnte die frühere später ankommen.
+    scope: { id: 'comparisons' },
+    onSuccess: () => refreshComparisons(queryClient),
+    onError: () => void refreshComparisons(queryClient),
+  });
+}
+
+/** Löscht eine Antwort, auch um sie zurückzunehmen. */
 export function useRemoveComparison() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (comparison: Comparison) => api.comparisons.remove(comparison.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.ranking }),
+    onSuccess: () => refreshComparisons(queryClient),
+    onError: () => void refreshComparisons(queryClient),
   });
 }
 

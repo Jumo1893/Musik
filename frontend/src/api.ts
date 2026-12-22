@@ -173,8 +173,12 @@ export const api = {
         'GET',
         `/comparisons/next?${new URLSearchParams({ recent: pairParam(recent), skipped: pairParam(skipped) })}`,
       ),
+    /** Alle Vergleiche eines Songs, der jüngste zuerst */
+    of: (songId: number) => request<Comparison[]>('GET', `/comparisons?songId=${songId}`),
     add: (input: { leftSongId: number; rightSongId: number; result: ComparisonResult }) =>
       request<Comparison>('POST', '/comparisons', input),
+    /** Ändert eine Antwort; sie zählt danach wie eine von heute. */
+    update: (id: number, result: ComparisonResult) => request<Comparison>('PATCH', `/comparisons/${id}`, { result }),
     /** Rückgängig: Der Vergleich zählt nicht mehr. */
     remove: (id: number) => request<void>('DELETE', `/comparisons/${id}`),
   },

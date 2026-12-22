@@ -1,6 +1,7 @@
-// Vergleichen (E3): Texte zur Reihenfolge, Tasten der Vergleichsseite und das Gedächtnis einer Runde.
+// Vergleichen (E3): Texte zur Reihenfolge, Ergebnisse aus Sicht eines Songs, Tasten der
+// Vergleichsseite und das Gedächtnis einer Runde.
 
-import type { ComparisonResult, RatingSuggestion, Song, SongRanking } from '../types.ts';
+import type { Comparison, ComparisonResult, RatingSuggestion, Song, SongRanking } from '../types.ts';
 import { formatCount } from './format.ts';
 
 /** Ab so vielen Vergleichen schlägt die App andere bzw. erste Sterne vor (wie im Backend). */
@@ -24,6 +25,43 @@ export function describePlace(ranking: SongRanking | undefined): string | null {
   if (ranking.place === null || ranking.placeTo === null) return 'Noch nicht verglichen';
   const comparisons = formatCount(ranking.comparisons, 'Vergleich', 'Vergleiche');
   return `Platz ${formatPlaces(ranking.place, ranking.placeTo)} von ${ranking.levelSize} mit ${starsDative(ranking.rating)} (${comparisons})`;
+}
+
+/**
+ * Stand eines Songs, auch ohne Sterne: „Platz 7 von 50 mit 4 Sternen (12 Vergleiche)“ oder
+ * „Ohne Sterne, bisher eher 4 ★ (2 Vergleiche)“
+ */
+export function describeStanding(ranking: SongRanking): string {
+  const place = describePlace(ranking);
+  if (place !== null) return place;
+  if (ranking.estimatedRating === null) return 'Ohne Sterne, noch nicht verglichen';
+  return `Ohne Sterne, bisher eher ${ranking.estimatedRating} ★ (${formatCount(ranking.comparisons, 'Vergleich', 'Vergleiche')})`;
+}
+
+/** Ausgang eines Vergleichs aus Sicht eines der beiden Songs */
+export type Outcome = 'won' | 'drawn' | 'lost';
+
+/** Die Wahl in der Historie, mit denselben Worten wie die Bilanz („2 gewonnen, 1 verloren“) */
+export const OUTCOMES: ReadonlyArray<{ outcome: Outcome; label: string }> = [
+  { outcome: 'won', label: 'Gewonnen' },
+  { outcome: 'drawn', label: 'Gleich gern' },
+  { outcome: 'lost', label: 'Verloren' },
+];
+
+/** Der andere Song des Vergleichs */
+export function opponentOf(comparison: Pick<Comparison, 'leftSongId' | 'rightSongId'>, songId: number): number {
+  return comparison.leftSongId === songId ? comparison.rightSongId : comparison.leftSongId;
+}
+
+export function outcomeOf(comparison: Pick<Comparison, 'leftSongId' | 'result'>, songId: number): Outcome {
+  if (comparison.result === 'equal') return 'drawn';
+  return (comparison.result === 'left') === (comparison.leftSongId === songId) ? 'won' : 'lost';
+}
+
+/** Umgekehrt: die Antwort, mit der der Vergleich für den Song so ausgeht */
+export function resultFor(comparison: Pick<Comparison, 'leftSongId'>, songId: number, outcome: Outcome): ComparisonResult {
+  if (outcome === 'drawn') return 'equal';
+  return (outcome === 'won') === (comparison.leftSongId === songId) ? 'left' : 'right';
 }
 
 /**

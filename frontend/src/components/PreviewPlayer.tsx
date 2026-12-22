@@ -85,11 +85,20 @@ export function PreviewButton({ url, appleMusicUrl, label, compact = false }: Pr
   );
 }
 
+interface SongPreviewProps {
+  song: Song;
+  /**
+   * Kennung der Stelle, nötig, wenn derselbe Song mehrfach zu sehen ist (etwa in einem Dialog über
+   * der Liste): Das Video öffnet sich dann nur hier.
+   */
+  spot?: string;
+}
+
 /**
  * Reinhören in einen Song der Bibliothek, als runder Knopf für Listen: die Hörprobe von Apple,
  * sonst das YouTube-Video, das dann `SongPreviewVideo` zeigt. Ohne beides gibt es keinen Knopf.
  */
-export function SongPreviewButton({ song }: { song: Song }) {
+export function SongPreviewButton({ song, spot = '' }: SongPreviewProps) {
   const openVideo = useSyncExternalStore(subscribePreview, openPreviewVideo);
   const source = previewSourceOf(song);
   if (!source) return null;
@@ -97,7 +106,7 @@ export function SongPreviewButton({ song }: { song: Song }) {
   if ('appleMusicUrl' in source) {
     return <PreviewButton url={null} appleMusicUrl={source.appleMusicUrl} label={label} compact />;
   }
-  const open = openVideo === source.videoId;
+  const open = openVideo === spot + source.videoId;
   return (
     <button
       type="button"
@@ -105,7 +114,7 @@ export function SongPreviewButton({ song }: { song: Song }) {
       aria-label={`${open ? 'Video schließen' : 'Video abspielen'}: ${label}`}
       aria-expanded={open}
       title={open ? 'Video schließen' : 'Video von YouTube abspielen'}
-      onClick={() => togglePreviewVideo(source.videoId)}
+      onClick={() => togglePreviewVideo(spot + source.videoId)}
     >
       {open ? <X size={14} aria-hidden /> : <Play size={14} aria-hidden />}
     </button>
@@ -113,10 +122,10 @@ export function SongPreviewButton({ song }: { song: Song }) {
 }
 
 /** Der YouTube-Player zu `SongPreviewButton`, solange das Video dieses Songs offen ist. */
-export function SongPreviewVideo({ song }: { song: Song }) {
+export function SongPreviewVideo({ song, spot = '' }: SongPreviewProps) {
   const openVideo = useSyncExternalStore(subscribePreview, openPreviewVideo);
   const source = previewSourceOf(song);
-  if (!source || !('videoId' in source) || openVideo !== source.videoId) return null;
+  if (!source || !('videoId' in source) || openVideo !== spot + source.videoId) return null;
   return <YoutubeEmbed videoId={source.videoId} title={`${song.title} von ${song.artist}`} onClose={stopPreview} />;
 }
 
