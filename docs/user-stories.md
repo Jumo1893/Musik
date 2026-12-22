@@ -1,6 +1,6 @@
 # Ideen als User Stories
 
-Stand 22.12.2026 · Grundlage: Branch `feature/top5-erweitern` (Datenbank bis Migration 016, baut auf `feature/top5`, `feature/merkmale`, `feature/stimmungsfeld` und `feature/vergleichen` auf) · In der echten App läuft seit dem 21.12.2026 der Stand von `feature/top5` (Migration 015) · Neu am 22.12.2026: Reinhören in den Top 5 und Top 5 für Monat, Quartal und Jahr (auf Wunsch, ohne eigene Story); F3 ist damit erledigt, F1 und F2 sind kleiner geworden, siehe [Prüfungen vom 22.12.2026](#prüfungen-vom-22122026) · Neu am 25.11.2026: die Top 5 der Woche mit Honorable Mentions und daraus Block F, siehe [Prüfungen vom 25.11.2026](#prüfungen-vom-25112026) · Umgesetzt und deshalb entfernt: A1–A7, A9, A13, A15 und A16 (je ein Commit, inzwischen in `main`) sowie E3 (Branch `feature/vergleichen`), E6 (Branch `feature/stimmungsfeld`) und E8 (Branch `feature/merkmale`). Dabei neu entstanden: A18–A21, B6 und C9, siehe auch [Prüfungen vom 21.11.2026](#prüfungen-vom-21112026), aus E3 die Fünferrunde E12, siehe [Prüfungen vom 24.11.2026](#prüfungen-vom-24112026); was E6 aufgeworfen hat, steht dort und bei E7, B1, B3 und E10, was E8 aufgeworfen hat, dort und bei B4, B6, D2, D3, E9 und E11. Neu am 23.11.2026: Block E „Bewerten und Einordnen“ aus dem [Befund vom 23.11.2026](#befund-vom-23112026).
+Stand 22.12.2026 · Grundlage: Branch `feature/zwischenstand`, der auf `main` aufbaut (Datenbank unverändert bis Migration 016) · In der echten App ist die Migration 016 seit dem 22.12.2026 eingespielt · Neu am 22.12.2026: der Zwischenstand auf der Seite „Vergleichen“ (auf Wunsch, ohne eigene Story), daraus die neue Story E13 · Ebenfalls am 22.12.2026: Reinhören in den Top 5 und Top 5 für Monat, Quartal und Jahr (auf Wunsch, ohne eigene Story); F3 ist damit erledigt, F1 und F2 sind kleiner geworden, siehe [Prüfungen vom 22.12.2026](#prüfungen-vom-22122026) · Neu am 25.11.2026: die Top 5 der Woche mit Honorable Mentions und daraus Block F, siehe [Prüfungen vom 25.11.2026](#prüfungen-vom-25112026) · Umgesetzt und deshalb entfernt: A1–A7, A9, A13, A15 und A16 (je ein Commit, inzwischen in `main`) sowie E3 (Branch `feature/vergleichen`), E6 (Branch `feature/stimmungsfeld`) und E8 (Branch `feature/merkmale`). Dabei neu entstanden: A18–A21, B6 und C9, siehe auch [Prüfungen vom 21.11.2026](#prüfungen-vom-21112026), aus E3 die Fünferrunde E12, siehe [Prüfungen vom 24.11.2026](#prüfungen-vom-24112026); was E6 aufgeworfen hat, steht dort und bei E7, B1, B3 und E10, was E8 aufgeworfen hat, dort und bei B4, B6, D2, D3, E9 und E11. Neu am 23.11.2026: Block E „Bewerten und Einordnen“ aus dem [Befund vom 23.11.2026](#befund-vom-23112026).
 
 Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinzufügen**. Jede Story hat eine Priorität (hoch / mittel / niedrig) und eine grobe Größe:
 
@@ -57,17 +57,18 @@ Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinz
 | E10 | Ähnliche Songs im Dialog als Vorlage | mittel | S–M |
 | E11 | Kategorien prüfen und Auffälligkeiten zeigen | mittel | M |
 | E12 | Fünferrunde: fünf Songs einer Stufe auf einmal ordnen | niedrig | S–M |
+| E13 | Vergleiche eines Songs ansehen und berichtigen | niedrig | S |
 | | **Top 5** | | |
 | F1 | Top 5 am Stück abspielen, als Playlist behalten, teilen | mittel | S |
 | F2 | Dauerbrenner: Bestenliste über alle Wochen | niedrig | S |
 
 ## Empfohlene Reihenfolge
 
-1. **Vor dem nächsten Update der echten App:** D1 (Sicherung). Live läuft seit dem 21.12.2026 Migration 015; mit den Top 5 für Monat, Quartal und Jahr kommt die 016 dazu. Sie legt nur eine neue Tabelle an (auf einer Kopie der Bibliothek getestet).
+1. **Vor dem nächsten Update der echten App:** D1 (Sicherung). Live ist seit dem 22.12.2026 die Migration 016 eingespielt; der Zwischenstand bringt keine neue mit.
 2. **Schnelle Gewinne:** B2, C1, B6 und A21, dazu E1 und E2. Klein, sofort spürbar; A21 füllt die neuen Angaben aus A15 für alle vorhandenen Songs, E1 hält Songs mit vielen Kategorien aus fast jeder Playlist heraus, E2 macht die Sterne eindeutiger.
 3. **Bibliothek vollständig machen:** B1 (Mitsingen und Sprache fehlen allen bisherigen Songs). Dieselben Karten nutzen später E5 und E7.
 4. **Einordnen neu aufstellen:** Als Nächstes E7: Das Stimmungsfeld (E6) ist da, aber erst 34 der 130 Songs haben eine Stimmung (Stand 21.12.2026), und die Stimmungs-Kategorien sollen abgelöst werden. E8 ist umgesetzt; dazu passen jetzt D3 („wütend“ und „agressiv“) und E9 (nach C1). E10 und E11 runden ab.
-5. **Bewertung über die Zeit:** E4 und E5 (E3 ist umgesetzt); E12, wenn das Vergleichen zu lange dauert.
+5. **Bewertung über die Zeit:** E4 und E5 (E3 ist umgesetzt); E12, wenn das Vergleichen zu lange dauert, E13, wenn Vertipper stören.
 6. Danach nach Lust und Laune: A10 mit A17, A11, A8, B3/B4, C2 bis C5; für die Top 5 zuerst F1, F2, wenn ein paar Wochen zusammengekommen sind.
 7. **Entscheidung offen:** A18 (inoffizielle Schnittstelle von YouTube Music). Zu E6 entschieden am 24.11.2026: Die Skala löst die Stimmungs-Kategorien ab (mit E7).
 
@@ -75,10 +76,10 @@ Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinz
 
 - **Online-Dienste:** Wie bei Tempo und Genres wird nur ein Treffer übernommen, bei dem Titel und Interpret passen (Regeln in `backend/src/services/songMatching.ts`, für Dubletten gespiegelt in `frontend/src/lib/songMatching.ts`), und nur in leere Felder. Selbst eingetragene Werte bleiben. Jeder neue Dienst kommt in den README-Abschnitt „Was nach außen geht“. Fällt ein Dienst aus, funktioniert alles andere weiter.
 - **Datenbank:** Neue Spalten oder Tabellen kommen als neue Migration; die nächste freie Nummer ist 017.
-- **Platz innerhalb einer Stufe:** Seit E3 liefert `GET /api/comparisons/ranking` für jeden Song Platz, Größe der Stufe, die Sterne samt Platz (`rankedRating`, wie der Generator rechnet) und Vorschläge für andere Sterne; in der Oberfläche hält ihn `useRankingBySong`.
+- **Platz innerhalb einer Stufe:** Seit E3 liefert `GET /api/comparisons/ranking` für jeden Song Platz, Größe der Stufe, die Sterne samt Platz (`rankedRating`, wie der Generator rechnet), die Bilanz (`won`, `drawn`, `lost`) und Vorschläge für andere Sterne; in der Oberfläche hält ihn `useRankingBySong`. Songs mit demselben Stand haben genau dieselbe `strength` und teilen sich die Plätze `place` bis `placeTo`. Die Rangliste über beliebige Songs, auch die ohne Sterne, baut `standingsOf` in `frontend/src/lib/standings.ts`.
 - **Stimmungsfeld:** Seit E6 hat jeder Song eine Stimmung (`mood`, 1 düster bis 5 euphorisch, darf fehlen). Die neun Bereiche („fröhlich“: Stimmung 4–5 bei Energie 3 …) stehen mit Namen und Grenzen nur in `frontend/src/lib/moodField.ts` (`MOOD_REGIONS`, `regionOf`, `regionCriteria`, `regionOfCriteria`). Das Feld im Song-Dialog ist `MoodField`, das Wärmefeld der Auswertung `HeatGrid` in `charts.tsx`; beide lassen sich wiederverwenden.
 - **Arten der Kategorien:** Seit E8 hat jede Kategorie eine Art (`kind`: `feature` Merkmal, `occasion` Anlass, `mood` Stimmung), eine Beschreibung und bis zu drei Beispielsongs (`exampleSongIds`). Gruppieren, Mitzählen und die Höchstzahl stehen in `frontend/src/lib/categoryKinds.ts`, die Anzeige nach Art in `CategoryGroups`. Einstellungen der App liegen in der Tabelle `settings` (`GET`/`PATCH /api/settings`, bisher die Höchstzahl der Merkmale).
-- **Navigation:** Mit „Top 5“ hat sie acht Punkte. Unter 520 px Breite, also auf Handys, steht sie in zwei Reihen zu je vier Punkten (ohne Logo), darüber in einer Zeile. Ein neunter Punkt bräche dieses Raster; neue Seiten wie das Nachbewerten (E5) besser von vorhandenen Seiten aus öffnen.
+- **Navigation:** Mit „Top 5“ hat sie acht Punkte. Unter 520 px Breite, also auf Handys, steht sie in zwei Reihen zu je vier Punkten (ohne Logo), darüber in einer Zeile. Ein neunter Punkt bräche dieses Raster; neue Seiten wie das Nachbewerten (E5) besser von vorhandenen Seiten aus öffnen. Mehrere Ansichten einer Seite, jede mit eigener Adresse, schaltet `ViewTabs` um (Top 5, Vergleichen).
 - **Top 5:** Tabelle `top5_songs` mit dem Montag der Woche und der Position (1 bis 5 die Top 5, 6 bis 15 die Honorable Mentions); `GET /api/top5` liefert alle Wochen, `PUT /api/top5/:week` ersetzt eine. Monat, Quartal und Jahr rechnet die Oberfläche aus den Wochen (`frontend/src/lib/top5Periods.ts`, Kalender in `periods.ts` und `weeks.ts`); nur Anpassungen von Hand stehen in `top5_period_songs` (`GET /api/top5/periods`, `PUT /api/top5/periods/:kind/:start`). Rangliste, Bewegungen und Auswahl stehen in `frontend/src/lib/top5.ts`, die gemeinsame Oberfläche in `Top5Ranking` und `Top5Parts`.
 - **Reinhören:** `SongPreviewButton` und `SongPreviewVideo` machen aus jeder Liste mit Songs der Bibliothek eine zum Anhören: Hörprobe von Apple, sonst YouTube. Was gerade läuft, hält `frontend/src/lib/preview.ts` fest; Listen rufen beim Verlassen `stopPreview` auf.
 - **Aufträge über die ganze Bibliothek:** `LibraryJobs` mit `/api/jobs` (seit A5 und A7) übernimmt Fortschritt, Anhalten und die Fundliste; die Oberfläche hält `useLibraryJob`. Für A10, A14 und A21 wiederverwenden.
@@ -669,7 +670,7 @@ Priorität niedrig · Größe S
 
 Grundlage ist der [Befund vom 23.11.2026](#befund-vom-23112026): Mehr als die Hälfte der Songs hat 4 Sterne, ein Song trägt im Schnitt sechs Kategorien, die häufigsten hängen an zwei Dritteln der neuen Songs, und Lieblingssongs tragen die meisten. Dadurch unterscheiden sich Songs kaum, und Songs mit vielen Kategorien landen in fast jeder Playlist. Die Stories folgen drei Gedanken:
 
-- **Vergleichen statt absolut urteilen:** Beispielsongs an den Skalen, ähnliche Songs im Dialog, ein eigener Modus zum Vergleichen (seit E3 auf der Seite „Vergleichen“, Ausbau in E12).
+- **Vergleichen statt absolut urteilen:** Beispielsongs an den Skalen, ähnliche Songs im Dialog, ein eigener Modus zum Vergleichen (seit E3 auf der Seite „Vergleichen“, Ausbau in E12 und E13).
 - **Skalen für Abstufungen, Kategorien nur für Klares:** Die Stimmung ist seit E6 eine Skala wie die Energie, eingeordnet im Stimmungsfeld; mit E7 löst sie die Stimmungs-Kategorien ab. Übrig bleiben wenige Merkmale und die Anlässe.
 - **Bewertungen altern:** Abgenutzte Songs pausieren, Bewertungen werden nach einer Weile noch einmal bestätigt.
 
@@ -874,6 +875,25 @@ Priorität niedrig · Größe S–M
 
 - `choosePair` in `backend/src/services/ranking.ts` lässt sich zu einer Auswahl von fünf erweitern; die zehn Vergleiche am besten in einer Transaktion über einen eigenen Endpunkt speichern.
 - Zehn Vergleiche aus einer Fünferrunde wiegen so viel wie zehn einzelne. Wirkt das nach ein paar Runden zu stark, zählen sie halb.
+- „Vergleichen“ hat mit dem Zwischenstand schon zwei Ansichten; die Fünferrunde wäre die dritte in `ViewTabs`. Danach zeigt der Zwischenstand sofort, was sie gebracht hat.
+
+### E13 · Vergleiche eines Songs ansehen und berichtigen
+
+Priorität niedrig · Größe S
+
+> Als Nutzer möchte ich sehen, gegen welche Songs ein Song gewonnen und verloren hat, und eine falsche Antwort löschen, damit ich seinen Platz verstehe und ein Vertipper ihn nicht verfälscht.
+
+**Heute:** Der Zwischenstand zeigt je Song nur die Bilanz („2 gewonnen, 1 verloren“). Zurücknehmen lässt sich allein die letzte Antwort der laufenden Runde; wer sich früher vertippt hat, kann nur mit weiteren Vergleichen gegensteuern.
+
+**Akzeptanzkriterien**
+
+1. Ein Klick auf die Bilanz im Zwischenstand klappt die Vergleiche des Songs auf, die jüngsten zuerst: der andere Song mit Cover und Titel, das Ergebnis („lieber“, „gleich gern“, „weniger gern“) und das Datum.
+2. ✕ löscht einen Vergleich nach einer kurzen Rückfrage; Plätze und Vorschläge stimmen sofort.
+3. Bei Songs ohne Vergleich gibt es nichts aufzuklappen.
+
+**Hinweise zur Umsetzung**
+
+- Löschen kann die API schon (`DELETE /api/comparisons/:id`, `useRemoveComparison`). Neu ist nur ein Endpunkt für die Vergleiche eines Songs; die passenden Indizes gibt es seit Migration 012.
 
 ---
 
@@ -957,6 +977,17 @@ Beim Umsetzen von Reinhören und der Top 5 für Monat, Quartal und Jahr:
 | Wochen am Monatswechsel | KW 49/2026 beginnt am 30. November, KW 53 endet am 3. Januar | Es zählt der Donnerstag, wie bei der Kalenderwoche; die letzten Tage eines Jahres gehören damit je nach Woche schon zum nächsten |
 | Auswertung | Über 20 Zeiträume aus 51 erfundenen Wochen gleich wie eine zweite Rechnung in SQL | – |
 | Erste Änderung an einer Auswertung | Eine Hinweiskarte über der Liste verschob alle Zeilen, der nächste Klick hätte einen anderen Song getroffen | Der Hinweis steht jetzt dort, wo vorher der Text zur Auswertung stand |
+
+Beim Umsetzen des Zwischenstands:
+
+| Punkt | Ergebnis | Folge |
+|---|---|---|
+| Die ersten echten Vergleiche | 75 Antworten in gut einer Viertelstunde. Verglichen sind 81 der 130 Songs: alle 38 ohne Sterne (ein- bis dreimal), alle mit 2 und 3 Sternen, aber nur 9 der 50 mit 4 und keiner mit 5 | Eine Rangliste nur je Stufe hätte wenig gezeigt; der Zwischenstand ordnet alle zusammen, auch die ohne Sterne |
+| Gleicher Stand | Kein Vergleich ist genau so alt wie ein anderer. Vier Songs mit derselben Bilanz gegen gleich starke Songs standen deshalb auf vier verschiedenen Plätzen | Stärken, die höchstens um 0,002 abweichen, gelten als gleich (`TIE_TOLERANCE` in `backend/src/services/ranking.ts`). In der echten Bibliothek teilen sich so 30 der 81 verglichenen Songs einen Platz; simuliert sind es nach 1200 Vergleichen noch 17 von 130 |
+| Gleiche Bilanz, anderer Platz | Vier Songs mit 3 Sternen und je zwei Siegen stehen auf Platz 1 bis 4, weil ein Sieg gegen einen starken Song mehr zählt | Gewollt; „So entsteht die Reihenfolge“ im Zwischenstand erklärt es |
+| Umschalter am Handy | Bei 360 × 740 px rutschten die Antwortknöpfe unter den Rand | Untertitel der Seite auf zwei Zeilen gekürzt, die Knöpfe sind wieder ganz zu sehen |
+| Tasten nach einem Klick auf einen Link | Wer „Vergleichen“ über die Navigation öffnete, dessen Leertaste scrollte, statt zu überspringen, und die Rücktaste nahm nichts zurück | Behoben; ausgenommen ist nur die Leertaste auf einem fokussierten Knopf |
+| Tabelle nach „Beenden“ | Bei 360 px Breite ragt die Spalte „Vergleiche je Song“ über den Rand, schon seit E3 | Offen |
 
 ## Prüfungen vom 25.11.2026
 
