@@ -302,6 +302,10 @@ const NEIGHBOR_MIN_COMPARISONS = 3;
 const SKIP_PENALTY = 2;
 /** Wie stark wenige Vergleiche des Gegners gegenüber ähnlicher Stärke zählen */
 const COUNT_WEIGHT = 0.1;
+/** Erst wenn seine Vergleiche zusammen nur noch so viel zählen, gilt ein Paar wieder als neu: nach einem halben Jahr. */
+const NEW_AGAIN = 0.5;
+/** Gibt es keine neuen Paare mehr, kommt zuerst, was am seltensten und am längsten her ist; das zählt mehr als die Stärke. */
+const REPEAT_WEIGHT = 10;
 
 export type SongPair = readonly [number, number];
 
@@ -310,6 +314,8 @@ export interface PairOptions {
   recent: readonly SongPair[];
   /** In dieser Runde übersprungene Paare („kenne ich zu wenig“) */
   skipped: readonly SongPair[];
+  /** Was schon verglichen wurde, siehe askedPairs */
+  asked: ReadonlyMap<string, number>;
   rng: () => number;
 }
 
@@ -317,8 +323,22 @@ export function pairKey(a: number, b: number): string {
   return a < b ? `${a}-${b}` : `${b}-${a}`;
 }
 
-/** Wie streng bereits gezeigte Paare gemieden werden; wird gelockert, wenn sonst nichts übrig bleibt. */
-type Strictness = 'strict' | 'relaxed' | 'any';
+/** Wie oft jedes Paar schon verglichen wurde. Ältere Vergleiche zählen weniger, genau wie bei der Reihenfolge. */
+export function askedPairs(comparisons: readonly ComparisonRecord[], now: Date): Map<string, number> {
+  const asked = new Map<string, number>();
+  for (const { leftSongId, rightSongId, createdAt } of comparisons) {
+    const key = pairKey(leftSongId, rightSongId);
+    asked.set(key, (asked.get(key) ?? 0) + comparisonWeight(createdAt, now));
+  }
+  return asked;
+}
+
+/**
+ * Wie streng ausgewählt wird; gelockert wird erst, wenn sonst nichts übrig bleibt.
+ * strict: ein neues Paar ohne die Songs des letzten; new: irgendein neues Paar; relaxed: auch eines,
+ * das schon dran war, nur nicht das letzte und kein übersprungenes; any: jedes
+ */
+type Strictness = 'strict' | 'new' | 'relaxed' | 'any';
 
 class PairPicker {
   private readonly songs: readonly RankingSong[];
@@ -351,7 +371,7 @@ class PairPicker {
   }
 
   pick(): ComparisonPair | null {
-    for (const strictness of ['strict', 'relaxed', 'any'] as const) {
+    for (const strictness of ['strict', 'new', 'relaxed', 'any'] as const) {
       const pair = this.unrated(strictness) ?? this.neighbors(strictness) ?? this.withinLevel(strictness);
       if (pair) return pair;
     }
@@ -375,21 +395,32 @@ class PairPicker {
     return this.lastPair !== null && (this.lastPair[0] === id || this.lastPair[1] === id);
   }
 
+  private asked(a: number, b: number): number {
+    return this.options.asked.get(pairKey(a, b)) ?? 0;
+  }
+
+  /** Neu ist ein Paar, das in dieser Runde noch nicht zu sehen war und im letzten halben Jahr nicht verglichen wurde. */
+  private isNew(a: number, b: number): boolean {
+    const key = pairKey(a, b);
+    return !this.recentKeys.has(key) && !this.skippedKeys.has(key) && this.asked(a, b) <= NEW_AGAIN;
+  }
+
   /** Darf dieses Paar jetzt kommen? */
   private allowed(a: number, b: number, strictness: Strictness): boolean {
     if (a === b) return false;
-    const key = pairKey(a, b);
-    if (strictness === 'strict') return !this.recentKeys.has(key) && !this.skippedKeys.has(key);
+    if (strictness === 'strict' || strictness === 'new') return this.isNew(a, b);
     if (strictness === 'relaxed') {
+      const key = pairKey(a, b);
       return !this.skippedKeys.has(key) && !(this.lastPair && key === pairKey(this.lastPair[0], this.lastPair[1]));
     }
     return true;
   }
 
   private orient(a: number, b: number, kind: ComparisonPair['kind']): ComparisonPair {
+    const repeated = !this.isNew(a, b);
     return this.options.rng() < 0.5
-      ? { leftSongId: a, rightSongId: b, kind }
-      : { leftSongId: b, rightSongId: a, kind };
+      ? { leftSongId: a, rightSongId: b, kind, repeated }
+      : { leftSongId: b, rightSongId: a, kind, repeated };
   }
 
   /** Gegner mit ähnlicher Stärke und wenigen Vergleichen; etwas Zufall entscheidet bei Gleichstand. */
@@ -400,7 +431,10 @@ class PairPicker {
       if (!this.allowed(songId, candidate.id, strictness)) continue;
       if (strictness === 'strict' && this.inLastPair(candidate.id)) continue;
       const score =
-        Math.abs(this.strength(candidate.id) - target) + COUNT_WEIGHT * this.need(candidate.id) + 0.1 * this.options.rng();
+        Math.abs(this.strength(candidate.id) - target) +
+        COUNT_WEIGHT * this.need(candidate.id) +
+        REPEAT_WEIGHT * this.asked(songId, candidate.id) +
+        0.1 * this.options.rng();
       if (score < bestScore) {
         bestScore = score;
         best = candidate.id;
@@ -496,7 +530,8 @@ function median(values: readonly number[]): number {
 /**
  * Wählt das Paar, das jetzt am meisten bringt: zuerst Songs ohne Sterne, ab und zu zwei Songs
  * benachbarter Stufen, sonst zwei Songs derselben Stufe mit wenigen Vergleichen und ähnlicher
- * Stärke. Gerade gezeigte Paare kommen nicht gleich wieder. null, wenn es nichts zu vergleichen gibt.
+ * Stärke. Schon verglichene Paare kommen erst wieder, wenn es keine neuen mehr gibt (`repeated`).
+ * null, wenn es nichts zu vergleichen gibt.
  */
 export function choosePair(
   songs: readonly RankingSong[],

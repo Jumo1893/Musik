@@ -669,6 +669,7 @@ describe('API', { skip: unavailable ?? false }, () => {
       const level = await api('GET', '/api/comparisons/next');
       assert.equal(level.status, 200);
       assert.equal(level.body.pair.kind, 'level');
+      assert.equal(level.body.pair.repeated, false);
       assert.deepEqual([level.body.pair.leftSongId, level.body.pair.rightSongId].sort(), [a.id, b.id].sort());
 
       const fresh = await createSong({ title: 'Neu', artist: 'y' });

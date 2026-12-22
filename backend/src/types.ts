@@ -57,6 +57,8 @@ export interface ComparisonPair {
    * gegen einen der schwächsten der nächsthöheren; unrated: ein Song ohne Sterne sucht seine Stufe
    */
   kind: 'level' | 'neighbors' | 'unrated';
+  /** Das Paar war schon dran. So eines kommt nur, wenn es kein neues mehr gibt. */
+  repeated: boolean;
 }
 
 /** Vorschlag für andere Sterne, abgeleitet aus den Vergleichen */

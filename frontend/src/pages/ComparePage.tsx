@@ -386,23 +386,34 @@ export function ComparePage() {
   );
 }
 
-/** Worum es bei diesem Paar geht: gleiche Stufe, Grenzfall zweier Stufen oder ein Song ohne Sterne. */
-function PairHint({ pair, left, right, ranking }: { pair: ComparisonPair; left: Song; right: Song; ranking: Map<number, SongRanking> }) {
+interface PairHintProps {
+  pair: ComparisonPair;
+  left: Song;
+  right: Song;
+  ranking: Map<number, SongRanking>;
+}
+
+/** Worum es bei diesem Paar geht und ob man es schon einmal hatte */
+function PairHint({ pair, left, right, ranking }: PairHintProps) {
+  return (
+    <p className="compare-hint">
+      {describePair(pair, left, right, ranking)}
+      {pair.repeated && <span className="compare-repeated">Dieses Paar hattest du schon – neue gibt es gerade nicht mehr.</span>}
+    </p>
+  );
+}
+
+/** Gleiche Stufe, Grenzfall zweier Stufen oder ein Song ohne Sterne */
+function describePair(pair: ComparisonPair, left: Song, right: Song, ranking: Map<number, SongRanking>): string {
   if (pair.kind === 'unrated') {
     const fresh = left.rating === null ? left : right;
-    const done = ranking.get(fresh.id)?.comparisons ?? 0;
-    return (
-      <p className="compare-hint">
-        „{fresh.title}“ hat noch keine Sterne – Vergleich {Math.min(done + 1, SUGGEST_AFTER)} von {SUGGEST_AFTER}, dann
-        schlägt die App eine Stufe vor.
-      </p>
-    );
+    const step = Math.min((ranking.get(fresh.id)?.comparisons ?? 0) + 1, SUGGEST_AFTER);
+    return `„${fresh.title}“ hat noch keine Sterne – Vergleich ${step} von ${SUGGEST_AFTER}, dann schlägt die App eine Stufe vor.`;
   }
   if (pair.kind === 'neighbors' && left.rating !== null && right.rating !== null) {
-    const [low, high] = [Math.min(left.rating, right.rating), Math.max(left.rating, right.rating)];
-    return <p className="compare-hint">Grenzfall zwischen {low} und {high} Sternen</p>;
+    return `Grenzfall zwischen ${Math.min(left.rating, right.rating)} und ${Math.max(left.rating, right.rating)} Sternen`;
   }
-  return <p className="compare-hint">{left.rating !== null ? `Beide mit ${starsDative(left.rating)}` : 'Welchen hörst du lieber?'}</p>;
+  return left.rating !== null ? `Beide mit ${starsDative(left.rating)}` : 'Welchen hörst du lieber?';
 }
 
 interface CompareCardProps {

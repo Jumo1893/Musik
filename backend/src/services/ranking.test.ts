@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { createRng } from './generator.ts';
 import {
+  askedPairs,
   choosePair,
   comparisonWeight,
   fitStrengths,
@@ -10,8 +11,8 @@ import {
   RANK_SPREAD,
   SUGGEST_AFTER,
   type ComparisonRecord,
+  type PairOptions,
   type RankingSong,
-  type SongPair,
 } from './ranking.ts';
 
 const NOW = new Date('2026-11-23T12:00:00Z');
@@ -307,16 +308,14 @@ describe('Vorschläge für andere Sterne', () => {
 });
 
 describe('Paare wählen', () => {
-  const rng = () => createRng(7);
-  const options = (overrides: Partial<{ recent: SongPair[]; skipped: SongPair[]; rng: () => number }> = {}) => ({
-    recent: [],
-    skipped: [],
-    rng: rng(),
-    ...overrides,
-  });
-
-  function pairOf(songs: RankingSong[], comparisons: ComparisonRecord[], overrides = {}) {
-    return choosePair(songs, rankSongs(songs, comparisons, NOW), options(overrides));
+  function pairOf(songs: RankingSong[], comparisons: ComparisonRecord[], options: Partial<PairOptions> = {}) {
+    return choosePair(songs, rankSongs(songs, comparisons, NOW), {
+      recent: [],
+      skipped: [],
+      asked: askedPairs(comparisons, NOW),
+      rng: createRng(7),
+      ...options,
+    });
   }
 
   function key(pair: { leftSongId: number; rightSongId: number } | null): string | null {
@@ -371,6 +370,43 @@ describe('Paare wählen', () => {
     assert.equal(key(pairOf(level(4, 1, 2), [], { recent: [[1, 2]] })), '1-2');
   });
 
+  test('schon verglichene Paare kommen erst wieder, wenn es keine neuen mehr gibt', () => {
+    // 1 und 4 lagen im letzten Paar; trotzdem kommt lieber 2–4 als ein Paar, das man schon beantwortet hat.
+    const songs = level(5, 1, 4);
+    const comparisons = [beat(1, 2, 3), beat(3, 4, 3), beat(1, 3, 2), beat(2, 3, 2), beat(1, 4, 1)];
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const pair = pairOf(songs, comparisons, { recent: [[1, 4]], rng: createRng(seed) });
+      assert.equal(key(pair), '2-4', `Seed ${seed}`);
+      assert.equal(pair!.repeated, false);
+    }
+
+    // Sind alle sechs verglichen, kommt eines noch einmal, und zwar nicht das letzte.
+    const all = [...comparisons, beat(4, 2)];
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const pair = pairOf(songs, all, { recent: [[2, 4]], rng: createRng(seed) });
+      assert.notEqual(key(pair), '2-4', `Seed ${seed}`);
+      assert.equal(pair!.repeated, true);
+    }
+  });
+
+  test('wiederholt wird zuerst, was am seltensten verglichen wurde', () => {
+    // Nur 1–2 und 3–4 waren erst einmal dran, alle anderen zweimal.
+    const songs = level(5, 1, 4);
+    const twice = [[1, 3], [1, 4], [2, 3], [2, 4]].flatMap(([a, b]) => [beat(a!, b!), beat(b!, a!)]);
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const pair = pairOf(songs, [...twice, beat(1, 2), beat(3, 4)], { rng: createRng(seed) });
+      assert.ok(['1-2', '3-4'].includes(key(pair)!), `Seed ${seed}: ${key(pair)}`);
+    }
+  });
+
+  test('nach einem halben Jahr gilt ein Paar wieder als neu', () => {
+    const songs = level(5, 1, 2);
+    assert.equal(pairOf(songs, [beat(1, 2, 150)])!.repeated, true);
+    assert.equal(pairOf(songs, [beat(1, 2, 190)])!.repeated, false);
+    // Zwei Antworten halten länger vor als eine.
+    assert.equal(pairOf(songs, [beat(1, 2, 190), beat(1, 2, 190)])!.repeated, true);
+  });
+
   test('übersprungene Paare kommen in dieser Runde nicht wieder', () => {
     const songs = level(4, 1, 3);
     for (const seed of [1, 2, 3, 4]) {
@@ -411,6 +447,10 @@ describe('Paare wählen', () => {
     const pair = pairOf([...three, ...four], comparisons, { rng: () => 0.1 });
     assert.equal(pair?.kind, 'neighbors');
     assert.equal(key(pair), '1-13');
+    // Auch hier kommt kein Paar zweimal.
+    const next = pairOf([...three, ...four], [...comparisons, beat(13, 1)], { rng: () => 0.1 });
+    assert.equal(next?.kind, 'neighbors');
+    assert.notEqual(key(next), '1-13');
 
     // Meistens bleibt es bei Paaren innerhalb einer Stufe.
     const kinds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((seed) => pairOf([...three, ...four], comparisons, { rng: createRng(seed) })!.kind);

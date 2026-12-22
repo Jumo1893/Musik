@@ -10,13 +10,10 @@ import {
   updateComparison,
 } from '../services/comparisonStore.ts';
 import { createRng } from '../services/generator.ts';
-import { choosePair, rankSongs, type SongPair } from '../services/ranking.ts';
+import { askedPairs, choosePair, rankSongs, type SongPair } from '../services/ranking.ts';
 import type { RankingOverview } from '../types.ts';
 
 const COMPARISON = 'Der Vergleich';
-
-/** So viele zuletzt gespeicherte Vergleiche kommen auch in einer neuen Runde nicht gleich wieder. */
-const RECENT_STORED = 10;
 
 /** Vergleichen (E3): Welchen von zwei Songs hörst du lieber? */
 export function comparisonsRouter(pool: Pool): Router {
@@ -41,12 +38,13 @@ export function comparisonsRouter(pool: Pool): Router {
   router.get('/next', async (req, res) => {
     const { recent, skipped } = nextPairQuerySchema.parse(req.query);
     const { songs, comparisons } = await loadRankingInput(pool);
-    const rankings = rankSongs(songs, comparisons, new Date());
-    // Auch über Runden hinweg kommt ein eben verglichenes Paar nicht gleich wieder.
-    const stored: SongPair[] = comparisons.slice(-RECENT_STORED).map((comparison) => [comparison.leftSongId, comparison.rightSongId]);
-    const pair = choosePair(songs, rankings, {
-      recent: [...stored, ...recent],
+    const now = new Date();
+    // Auch eine neue Runde beginnt möglichst nicht mit den Songs des letzten Vergleichs.
+    const last: SongPair[] = comparisons.slice(-1).map((comparison) => [comparison.leftSongId, comparison.rightSongId]);
+    const pair = choosePair(songs, rankSongs(songs, comparisons, now), {
+      recent: [...last, ...recent],
       skipped,
+      asked: askedPairs(comparisons, now),
       rng: createRng(Math.floor(Math.random() * 4_294_967_296)),
     });
     res.json({ pair });
