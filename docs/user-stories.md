@@ -1,6 +1,6 @@
 # Ideen als User Stories
 
-Stand 22.12.2026 · Grundlage: Branch `feature/zwischenstand`, der auf `main` aufbaut (Datenbank unverändert bis Migration 016) · In der echten App ist die Migration 016 seit dem 22.12.2026 eingespielt · Neu am 22.12.2026: auf der Seite „Vergleichen“ der Zwischenstand, die Historie je Song (damit ist E13 erledigt, das aus dem Zwischenstand entstanden war) und Vorschläge für andere Sterne auch dann, wenn ein Song fast alles gewinnt oder verliert (auf Wunsch, ohne eigene Story) · Ebenfalls am 22.12.2026: Reinhören in den Top 5 und Top 5 für Monat, Quartal und Jahr (auf Wunsch, ohne eigene Story); F3 ist damit erledigt, F1 und F2 sind kleiner geworden, siehe [Prüfungen vom 22.12.2026](#prüfungen-vom-22122026) · Neu am 25.11.2026: die Top 5 der Woche mit Honorable Mentions und daraus Block F, siehe [Prüfungen vom 25.11.2026](#prüfungen-vom-25112026) · Umgesetzt und deshalb entfernt: A1–A7, A9, A13, A15 und A16 (je ein Commit, inzwischen in `main`) sowie E3 (Branch `feature/vergleichen`), E6 (Branch `feature/stimmungsfeld`) und E8 (Branch `feature/merkmale`). Dabei neu entstanden: A18–A21, B6 und C9, siehe auch [Prüfungen vom 21.11.2026](#prüfungen-vom-21112026), aus E3 die Fünferrunde E12, siehe [Prüfungen vom 24.11.2026](#prüfungen-vom-24112026); was E6 aufgeworfen hat, steht dort und bei E7, B1, B3 und E10, was E8 aufgeworfen hat, dort und bei B4, B6, D2, D3, E9 und E11. Neu am 23.11.2026: Block E „Bewerten und Einordnen“ aus dem [Befund vom 23.11.2026](#befund-vom-23112026).
+Stand 22.12.2026 · Grundlage: Branch `feature/zwischenstand`, der auf `main` aufbaut (Datenbank unverändert bis Migration 016) · In der echten App ist die Migration 016 seit dem 22.12.2026 eingespielt · Neu am 22.12.2026: auf der Seite „Vergleichen“ der Zwischenstand, die Historie je Song (damit ist E13 erledigt, das aus dem Zwischenstand entstanden war) und, auf Wunsch und ohne eigene Story, Vorschläge für andere Sterne auch dann, wenn ein Song fast alles gewinnt oder verliert, und die Auswahl, welche Stufen gerade verglichen werden · Ebenfalls am 22.12.2026: Reinhören in den Top 5 und Top 5 für Monat, Quartal und Jahr (auf Wunsch, ohne eigene Story); F3 ist damit erledigt, F1 und F2 sind kleiner geworden, siehe [Prüfungen vom 22.12.2026](#prüfungen-vom-22122026) · Neu am 25.11.2026: die Top 5 der Woche mit Honorable Mentions und daraus Block F, siehe [Prüfungen vom 25.11.2026](#prüfungen-vom-25112026) · Umgesetzt und deshalb entfernt: A1–A7, A9, A13, A15 und A16 (je ein Commit, inzwischen in `main`) sowie E3 (Branch `feature/vergleichen`), E6 (Branch `feature/stimmungsfeld`) und E8 (Branch `feature/merkmale`). Dabei neu entstanden: A18–A21, B6 und C9, siehe auch [Prüfungen vom 21.11.2026](#prüfungen-vom-21112026), aus E3 die Fünferrunde E12, siehe [Prüfungen vom 24.11.2026](#prüfungen-vom-24112026); was E6 aufgeworfen hat, steht dort und bei E7, B1, B3 und E10, was E8 aufgeworfen hat, dort und bei B4, B6, D2, D3, E9 und E11. Neu am 23.11.2026: Block E „Bewerten und Einordnen“ aus dem [Befund vom 23.11.2026](#befund-vom-23112026).
 
 Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinzufügen**. Jede Story hat eine Priorität (hoch / mittel / niedrig) und eine grobe Größe:
 
@@ -63,7 +63,7 @@ Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinz
 
 ## Empfohlene Reihenfolge
 
-1. **Vor dem nächsten Update der echten App:** D1 (Sicherung). Live ist seit dem 22.12.2026 die Migration 016 eingespielt; Zwischenstand, Historie und die neuen Vorschläge bringen keine weitere mit.
+1. **Vor dem nächsten Update der echten App:** D1 (Sicherung). Live ist seit dem 22.12.2026 die Migration 016 eingespielt; Zwischenstand, Historie, die neuen Vorschläge und die Auswahl der Stufen bringen keine weitere mit.
 2. **Schnelle Gewinne:** B2, C1, B6 und A21, dazu E1 und E2. Klein, sofort spürbar; A21 füllt die neuen Angaben aus A15 für alle vorhandenen Songs, E1 hält Songs mit vielen Kategorien aus fast jeder Playlist heraus, E2 macht die Sterne eindeutiger.
 3. **Bibliothek vollständig machen:** B1 (Mitsingen und Sprache fehlen allen bisherigen Songs). Dieselben Karten nutzen später E5 und E7.
 4. **Einordnen neu aufstellen:** Als Nächstes E7: Das Stimmungsfeld (E6) ist da, aber erst 34 der 130 Songs haben eine Stimmung (Stand 21.12.2026), und die Stimmungs-Kategorien sollen abgelöst werden. E8 ist umgesetzt; dazu passen jetzt D3 („wütend“ und „agressiv“) und E9 (nach C1). E10 und E11 runden ab.
@@ -77,6 +77,7 @@ Die Stories sind nach Bereichen gruppiert, der Schwerpunkt liegt auf **Song hinz
 - **Datenbank:** Neue Spalten oder Tabellen kommen als neue Migration; die nächste freie Nummer ist 017.
 - **Platz innerhalb einer Stufe:** Seit E3 liefert `GET /api/comparisons/ranking` für jeden Song Platz, Größe der Stufe, die Sterne samt Platz (`rankedRating`, wie der Generator rechnet), die Bilanz (`won`, `drawn`, `lost`) und Vorschläge für andere Sterne; in der Oberfläche hält ihn `useRankingBySong`. Songs mit demselben Stand haben genau dieselbe `strength` und teilen sich die Plätze `place` bis `placeTo`. Die Rangliste über beliebige Songs, auch die ohne Sterne, baut `standingsOf` in `frontend/src/lib/standings.ts`.
 - **Einzelne Vergleiche:** `GET /api/comparisons?songId=…` liefert alle Vergleiche eines Songs (`useComparisonsOf`), `PATCH /api/comparisons/:id` ändert eine Antwort, die danach wie eine von heute zählt. Wie ein Vergleich aus Sicht eines der beiden Songs ausging, rechnen `outcomeOf`, `resultFor` und `opponentOf` in `frontend/src/lib/ranking.ts`. Ansehen und ändern lassen sie sich im `ComparisonHistoryDialog`, der sich von überall öffnen lässt.
+- **Auswahl nach Stufen:** Die Knöpfe „Alle“, „5 ★“ … „Ohne Sterne“ sind `LevelChips`, die Regeln dazu stehen in `frontend/src/lib/levels.ts`: im Zwischenstand eine Stufe, beim Vergleichen mehrere (`toggleLevel`, gemerkt im Browser unter `vergleichen.stufen`). `GET /api/comparisons/next?levels=5,4,unrated` liefert dann nur Paare daraus. Songs ohne Sterne treten immer gegen welche mit Sternen an.
 - **Reinhören in Listen:** `SongPreviewButton` und `SongPreviewVideo` brauchen dieselbe Kennung `spot`, sobald ein Song mehrfach auf der Seite stehen kann, etwa in einem Dialog über einer Liste. Sonst öffnet sich das YouTube-Video an allen Stellen.
 - **Stimmungsfeld:** Seit E6 hat jeder Song eine Stimmung (`mood`, 1 düster bis 5 euphorisch, darf fehlen). Die neun Bereiche („fröhlich“: Stimmung 4–5 bei Energie 3 …) stehen mit Namen und Grenzen nur in `frontend/src/lib/moodField.ts` (`MOOD_REGIONS`, `regionOf`, `regionCriteria`, `regionOfCriteria`). Das Feld im Song-Dialog ist `MoodField`, das Wärmefeld der Auswertung `HeatGrid` in `charts.tsx`; beide lassen sich wiederverwenden.
 - **Arten der Kategorien:** Seit E8 hat jede Kategorie eine Art (`kind`: `feature` Merkmal, `occasion` Anlass, `mood` Stimmung), eine Beschreibung und bis zu drei Beispielsongs (`exampleSongIds`). Gruppieren, Mitzählen und die Höchstzahl stehen in `frontend/src/lib/categoryKinds.ts`, die Anzeige nach Art in `CategoryGroups`. Einstellungen der App liegen in der Tabelle `settings` (`GET`/`PATCH /api/settings`, bisher die Höchstzahl der Merkmale).
@@ -870,11 +871,12 @@ Priorität niedrig · Größe S–M
 1. „Fünferrunde“ auf der Seite „Vergleichen“ zeigt fünf Songs derselben Stufe untereinander, jeweils mit Cover, Titel, Interpret und Reinhören.
 2. Ordnen per Ziehen oder per Tastatur: **↑**/**↓** wählt einen Song, mit gedrückter **Umschalttaste** verschiebt er sich, **Enter** speichert, **Esc** bricht ab.
 3. Gespeichert wird die Reihenfolge als zehn Einzelvergleiche (jeder gegen jeden), damit Plätze, Vorschläge und Generator unverändert weiterrechnen; „Rückgängig“ nimmt alle zehn zurück.
-4. Die fünf Songs wählt die App wie die Paare: wenige Vergleiche, ähnlicher Stand. Songs ohne Sterne kommen nicht in eine Fünferrunde.
+4. Die fünf Songs wählt die App wie die Paare: aus den gewählten Stufen, wenige Vergleiche, ähnlicher Stand. Songs ohne Sterne kommen nicht in eine Fünferrunde.
 
 **Hinweise zur Umsetzung**
 
 - `choosePair` in `backend/src/services/ranking.ts` lässt sich zu einer Auswahl von fünf erweitern; die zehn Vergleiche am besten in einer Transaktion über einen eigenen Endpunkt speichern.
+- Paare, die man schon beantwortet hat, meidet die App ein halbes Jahr lang (`askedPairs`). In einer Fünferrunde lassen sie sich nicht ganz vermeiden; am besten nimmt die App fünf Songs, unter denen möglichst wenige solcher Paare sind.
 - Zehn Vergleiche aus einer Fünferrunde wiegen so viel wie zehn einzelne. Wirkt das nach ein paar Runden zu stark, zählen sie halb.
 - „Vergleichen“ hat mit dem Zwischenstand schon zwei Ansichten; die Fünferrunde wäre die dritte in `ViewTabs`. Danach zeigt der Zwischenstand sofort, was sie gebracht hat.
 
@@ -981,6 +983,16 @@ Beim Umsetzen der neuen Vorschläge und der Historie:
 | Hin und Her | Nimmt man in der Simulation jeden Vorschlag an, wechseln nicht mehr Songs mehrfach die Stufe als mit der alten Regel, und die Sterne passen am Ende etwas besser | – |
 | Erste echte Vorschläge | Nach 141 echten Vergleichen gibt es mit der neuen Regel einen Vorschlag für einen Song mit Sternen: sechsmal verloren, einmal gleich gern, von 2 auf 1 | Übernehmen muss man ihn weiter selbst |
 | Geänderte Antworten | Eine Antwort von früher zu ändern, sagt, was man heute lieber hört | Sie zählt wie ein neuer Vergleich, behält aber ihre Stelle in der Historie, damit beim Ändern nichts verrutscht |
+
+Beim Umsetzen der Auswahl nach Stufen:
+
+| Punkt | Ergebnis | Folge |
+|---|---|---|
+| Verteilung nach 182 echten Vergleichen | Songs ohne Sterne kommen zuerst: Sie hatten im Schnitt 4,8 Vergleiche, Songs mit 4 Sternen 1,2 und die neun mit 5 Sternen 0,3 | Mit der Auswahl kommen auch die Lieblingssongs gleich dran |
+| Doppelte Fragen | Von den 182 Antworten galten sieben einem Paar, das am selben Tag schon dran war: sechsmal rund drei Stunden vorher, einmal keine halbe Stunde. Simuliert wären es rund 40 der nächsten 300 gewesen, bei „nur 5 Sterne“ (neun Songs, 36 Paare) sogar 11 von 36 | Ein beantwortetes Paar kommt erst nach einem halben Jahr wieder oder wenn es kein neues mehr gibt; dann sagt die Seite es dazu. Simuliert trifft die Reihenfolge den Geschmack bei gleich vielen Antworten besser |
+| 5 Sterne und ohne Sterne | Nach fünf Vergleichen fragte die App einen Song ohne Sterne nicht mehr ab. In dieser Auswahl wären neun der elf nie vorgekommen | Wer sie auswählt, sieht sie weiter: bei höchstens jedem zweiten Paar, damit auch die mit Sternen drankommen |
+| Nur ohne Sterne | Untereinander verglichen ließe sich nicht sagen, in welche Stufe die Songs gehören | Die Gegner kommen dann aus allen Stufen |
+| Platz am Handy | Bei 360 × 740 px waren unter den Antworten noch 22 px frei, die Auswahl brauchte zwei Zeilen | Dort ohne die Zahl der Songs und mit kürzerem Untertitel: eine Zeile, die Antworten bleiben im Bild |
 
 ## Prüfungen vom 25.11.2026
 
