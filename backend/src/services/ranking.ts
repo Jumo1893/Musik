@@ -172,6 +172,11 @@ function tallyOf(edges: readonly Edge[]): Tally {
   return { won, drawn, lost, share: weights > 0 ? points / weights : 0.5 };
 }
 
+/** Die Sternstufe, zu der eine Stärke am besten passt */
+function ratingFor(strength: number): number {
+  return Math.min(5, Math.max(1, Math.round(3 + strength / LEVEL_GAP)));
+}
+
 /**
  * Andere Sterne schlägt die App vor, wenn ein Song nach mindestens fünf Vergleichen gegen die
  * nächsthöhere Stufe die meisten gewinnt oder gegen die nächstniedrigere die meisten verliert.
@@ -185,9 +190,8 @@ function suggestionFor(
 ): RatingSuggestion | null {
   if (song.rating === null) {
     if (edges.length < SUGGEST_AFTER) return null;
-    const rating = Math.min(5, Math.max(1, Math.round(3 + strength / LEVEL_GAP)));
     const { won, drawn, lost } = tallyOf(edges);
-    return { rating, againstRating: null, won, drawn, lost };
+    return { rating: ratingFor(strength), againstRating: null, won, drawn, lost };
   }
 
   const candidates: RatingSuggestion[] = [];
@@ -205,7 +209,7 @@ function suggestionFor(
 }
 
 /**
- * Platz jedes Songs in seiner Sternstufe samt dem Wert, mit dem der Generator rechnet, und
+ * Platz jedes Songs in seiner Sternstufe samt Bilanz, dem Wert, mit dem der Generator rechnet, und
  * Vorschlägen für andere Sterne. Liefert für jeden Song einen Eintrag.
  */
 export function rankSongs(
@@ -229,6 +233,7 @@ export function rankSongs(
   for (const song of songs) {
     const songEdges = edges.get(song.id) ?? [];
     const strength = strengths.get(song.id)!;
+    const { won, drawn, lost } = tallyOf(songEdges);
     let place: number | null = null;
     let placeTo: number | null = null;
     let levelSize: number | null = null;
@@ -256,11 +261,15 @@ export function rankSongs(
       songId: song.id,
       rating: song.rating,
       comparisons: songEdges.length,
+      won,
+      drawn,
+      lost,
       strength,
       place,
       placeTo,
       levelSize,
       rankedRating,
+      estimatedRating: song.rating === null && songEdges.length > 0 ? ratingFor(strength) : null,
       suggestion: suggestionFor(song, songEdges, strength, ratings),
     });
   }

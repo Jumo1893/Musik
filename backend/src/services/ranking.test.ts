@@ -123,6 +123,19 @@ describe('Reihenfolge', () => {
     assert.deepEqual(place(2), [3, 3]);
   });
 
+  test('die Bilanz zählt, wie oft man einen Song lieber, gleich gern und weniger gern hört', () => {
+    const songs = [...level(4, 1, 3), ...level(5, 10, 1)];
+    const rankings = rankSongs(songs, [beat(1, 2), beat(1, 10, 300), tie(3, 1), beat(3, 1)], NOW);
+    const tally = (id: number) => {
+      const { comparisons, won, drawn, lost } = rankings.get(id)!;
+      return { comparisons, won, drawn, lost };
+    };
+    assert.deepEqual(tally(1), { comparisons: 4, won: 2, drawn: 1, lost: 1 });
+    assert.deepEqual(tally(3), { comparisons: 2, won: 1, drawn: 1, lost: 0 });
+    assert.deepEqual(tally(10), { comparisons: 1, won: 0, drawn: 0, lost: 1 });
+    assert.deepEqual(rankSongs(songs, [], NOW).get(1)!.won, 0);
+  });
+
   test('nie verglichene Songs liegen in der Mitte ihrer Stufe', () => {
     const songs = level(4, 1, 5);
     const rankings = rankSongs(songs, [beat(1, 2)], NOW);
@@ -219,6 +232,20 @@ describe('Vorschläge für andere Sterne', () => {
 
     const after = rankSongs(withNew, comparisons, NOW).get(50)!;
     assert.deepEqual(after.suggestion, { rating: 4, againstRating: null, won: 3, drawn: 0, lost: 2 });
+  });
+
+  test('zu welcher Stufe ein Song ohne Sterne passt, steht schon ab dem ersten Vergleich fest', () => {
+    const withNew = [...songs, { id: 50, rating: null }];
+    const estimate = (comparisons: ComparisonRecord[], id = 50) => rankSongs(withNew, comparisons, NOW).get(id)!.estimatedRating;
+    assert.equal(estimate([]), null);
+    assert.equal(estimate([tie(50, 1)]), 3);
+    assert.equal(estimate([beat(50, 10)]), 4);
+    assert.equal(estimate([beat(1, 50)]), 2);
+    // Mit fünf Vergleichen wird daraus der Vorschlag, mit derselben Stufe.
+    const five = [beat(50, 1), beat(50, 10), beat(20, 50), beat(50, 11), beat(21, 50)];
+    assert.equal(estimate(five), rankSongs(withNew, five, NOW).get(50)!.suggestion!.rating);
+    // Songs mit Sternen haben ihre Stufe schon.
+    assert.equal(estimate([beat(50, 10)], 10), null);
   });
 
   test('ein Song ohne Sterne, der alles gewinnt, landet bei 5 Sternen', () => {

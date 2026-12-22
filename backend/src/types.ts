@@ -74,8 +74,12 @@ export interface RatingSuggestion {
 export interface SongRanking {
   songId: number;
   rating: number | null;
-  /** So oft war der Song schon in einem Vergleich */
+  /** So oft war der Song schon in einem Vergleich … */
   comparisons: number;
+  /** … und so oft davon lieber, gleich gern und weniger gern gehört als der andere */
+  won: number;
+  drawn: number;
+  lost: number;
   /** Stärke im Modell (Bradley-Terry); nur zum Ordnen. Songs mit demselben Stand haben genau dieselbe. */
   strength: number;
   /** Platz in der Stufe, 1 = am liebsten; null ohne Sterne oder solange er nie verglichen wurde */
@@ -86,6 +90,8 @@ export interface SongRanking {
   levelSize: number | null;
   /** Sterne samt Platz, mit denen der Generator rechnet: bei 4 Sternen 3,55 bis 4,45; null ohne Sterne */
   rankedRating: number | null;
+  /** Bei Songs ohne Sterne die Stufe, zu der die bisherigen Vergleiche passen; null mit Sternen oder ohne Vergleich */
+  estimatedRating: number | null;
   suggestion: RatingSuggestion | null;
 }
 

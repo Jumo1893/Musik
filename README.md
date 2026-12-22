@@ -248,7 +248,7 @@ Eine neue Datei in `backend/migrations/` anlegen, zum Beispiel `004_meine_aender
 | `GET /api/config` | Einstellungen für die Oberfläche |
 | `GET`, `POST /api/songs` · `GET`, `PUT`, `DELETE /api/songs/:id` | Songs |
 | `PATCH /api/songs/:id` | Einzelne Angaben ändern, bisher nur die Bewertung (`{ "rating": 1..5 }` oder `null`) |
-| `GET /api/comparisons/ranking` | Reihenfolge aus dem Vergleichen: Platz je Sternstufe (bei gleichem Stand geteilt, `place` bis `placeTo`), Wert für den Generator, Vorschläge für andere Sterne |
+| `GET /api/comparisons/ranking` | Reihenfolge aus dem Vergleichen: Platz je Sternstufe (bei gleichem Stand geteilt, `place` bis `placeTo`), Bilanz (`won`, `drawn`, `lost`), Wert für den Generator, Vorschläge für andere Sterne; bei Songs ohne Sterne die Stufe, zu der die Vergleiche bisher passen (`estimatedRating`) |
 | `GET /api/comparisons/next?recent=…&skipped=…` | Nächstes Paar zum Vergleichen; `recent` und `skipped` nennen zuletzt gezeigte bzw. übersprungene Paare als `12-34,56-78` (`{ "pair": null }`, wenn es nichts zu vergleichen gibt) |
 | `POST /api/comparisons` · `DELETE /api/comparisons/:id` | Antwort speichern (`{ leftSongId, rightSongId, result }` mit `left`, `right` oder `equal`) bzw. zurücknehmen |
 | `GET /api/top5` | Top 5 aller Wochen mit einer Wahl, die jüngste zuerst (`weekStart` ist der Montag, `top` Platz 1 bis 5, `mentions` die Honorable Mentions) |

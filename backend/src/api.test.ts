@@ -560,9 +560,16 @@ describe('API', { skip: unavailable ?? false }, () => {
         [1, 2, 3],
       );
       assert.ok(ranking.get(a.id).rankedRating > 4 && ranking.get(c.id).rankedRating < 4);
-      assert.equal(ranking.get(a.id).comparisons, 2);
+      assert.deepEqual(
+        [a, b, c, unrated].map((song) => {
+          const { comparisons, won, drawn, lost } = ranking.get(song.id);
+          return [comparisons, won, drawn, lost];
+        }),
+        [[2, 2, 0, 0], [2, 1, 0, 1], [2, 0, 0, 2], [0, 0, 0, 0]],
+      );
       assert.equal(ranking.get(unrated.id).rankedRating, null);
       assert.equal(ranking.get(unrated.id).levelSize, null);
+      assert.equal(ranking.get(unrated.id).estimatedRating, null);
 
       assert.equal((await api('DELETE', `/api/comparisons/${last.body.id}`)).status, 204);
       assert.equal((await api('DELETE', `/api/comparisons/${last.body.id}`)).status, 404);
@@ -607,6 +614,11 @@ describe('API', { skip: unavailable ?? false }, () => {
       const unrated = await api('GET', `/api/comparisons/next?recent=${a.id}-${b.id}&skipped=`);
       assert.equal(unrated.body.pair.kind, 'unrated');
       assert.ok([unrated.body.pair.leftSongId, unrated.body.pair.rightSongId].includes(fresh.id));
+
+      // Schon der erste Vergleich sagt, zu welcher Stufe er bisher passt.
+      assert.equal((await compare(fresh.id, a.id, 'left')).status, 201);
+      const estimated = (await rankingById()).get(fresh.id);
+      assert.deepEqual([estimated.rating, estimated.estimatedRating, estimated.suggestion], [null, 4, null]);
 
       const broken = await api('GET', '/api/comparisons/next?recent=abc');
       assert.equal(broken.status, 400);

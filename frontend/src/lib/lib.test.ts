@@ -124,6 +124,25 @@ function song(overrides: Partial<Song> = {}): Song {
   };
 }
 
+/** Stand eines Songs aus dem Vergleichen */
+function ranking(overrides: Partial<SongRanking> & { songId: number }): SongRanking {
+  return {
+    rating: 4,
+    comparisons: 0,
+    won: 0,
+    drawn: 0,
+    lost: 0,
+    strength: 1,
+    place: null,
+    placeTo: null,
+    levelSize: 50,
+    rankedRating: 4,
+    estimatedRating: null,
+    suggestion: null,
+    ...overrides,
+  };
+}
+
 describe('Dauer', () => {
   test('formatDuration zeigt Minuten:Sekunden, ab einer Stunde mit Stunden', () => {
     expect(formatDuration(217)).toBe('3:37');
@@ -1018,20 +1037,6 @@ describe('Sprache', () => {
 });
 
 describe('Vergleichen', () => {
-  function ranking(overrides: Partial<SongRanking> & { songId: number }): SongRanking {
-    return {
-      rating: 4,
-      comparisons: 0,
-      strength: 1,
-      place: null,
-      placeTo: null,
-      levelSize: 50,
-      rankedRating: 4,
-      suggestion: null,
-      ...overrides,
-    };
-  }
-
   test('describePlace nennt Platz, Stufe und Vergleiche', () => {
     expect(describePlace(ranking({ songId: 1, place: 7, placeTo: 7, comparisons: 12 }))).toBe(
       'Platz 7 von 50 mit 4 Sternen (12 Vergleiche)',
@@ -1273,9 +1278,9 @@ describe('Top 5', () => {
     const good = song({ title: 'Vier Sterne', rating: 4 });
     const better = song({ title: 'Vier Sterne, Platz 1', rating: 4 });
     const previous = week('2026-11-16', [lastWeekFirst.id, chosen.id], [lastWeekMention.id]);
-    const rankings = new Map<number, SongRanking>([
-      [better.id, { songId: better.id, rating: 4, comparisons: 6, strength: 2, place: 1, placeTo: 1, levelSize: 2, rankedRating: 4.45, suggestion: null }],
-      [good.id, { songId: good.id, rating: 4, comparisons: 6, strength: 0.5, place: 2, placeTo: 2, levelSize: 2, rankedRating: 3.55, suggestion: null }],
+    const rankings = new Map([
+      [better.id, ranking({ songId: better.id, place: 1, placeTo: 1, rankedRating: 4.45 })],
+      [good.id, ranking({ songId: good.id, place: 2, placeTo: 2, rankedRating: 3.55 })],
     ]);
 
     const entries = pickerEntries([good, unrated, lastWeekMention, best, chosen, better, lastWeekFirst], {
