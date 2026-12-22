@@ -27,19 +27,18 @@ export function describePlace(ranking: SongRanking | undefined): string | null {
 }
 
 /**
- * Begründung eines Vorschlags: „gewinnt 4 von 5 Vergleichen gegen Songs mit 5 Sternen“,
- * „verliert 3 von 5 Vergleichen gegen Songs mit 3 Sternen“, bei Songs ohne Sterne die Bilanz insgesamt.
+ * Begründung eines Vorschlags: „gewinnt 5 von 5 Vergleichen“, „verliert 3 von 5 Vergleichen gegen
+ * Songs mit 3 Sternen“, bei Songs ohne Sterne „3 von 5 Vergleichen gewonnen“.
  */
 export function describeSuggestion(suggestion: RatingSuggestion, currentRating: number | null): string {
   const total = suggestion.won + suggestion.drawn + suggestion.lost;
   const draws = suggestion.drawn > 0 ? `, ${suggestion.drawn}× gleich gern` : '';
-  if (suggestion.againstRating === null || currentRating === null) {
+  if (currentRating === null) {
     return `${suggestion.won} von ${formatCount(total, 'Vergleich', 'Vergleichen')} gewonnen${draws}`;
   }
-  const against = `gegen Songs mit ${starsDative(suggestion.againstRating)}`;
-  return suggestion.rating > currentRating
-    ? `gewinnt ${suggestion.won} von ${total} Vergleichen ${against}${draws}`
-    : `verliert ${suggestion.lost} von ${total} Vergleichen ${against}${draws}`;
+  const outcome = suggestion.rating > currentRating ? `gewinnt ${suggestion.won}` : `verliert ${suggestion.lost}`;
+  const against = suggestion.againstRating === null ? '' : ` gegen Songs mit ${starsDative(suggestion.againstRating)}`;
+  return `${outcome} von ${total} Vergleichen${against}${draws}`;
 }
 
 /**

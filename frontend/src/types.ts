@@ -65,7 +65,7 @@ export interface ComparisonPair {
 /** Vorschlag für andere Sterne, abgeleitet aus den Vergleichen */
 export interface RatingSuggestion {
   rating: number;
-  /** Sterne der Gegner, gegen die der Song so abgeschnitten hat; null bei Songs ohne Sterne (Bilanz insgesamt) */
+  /** Sterne der Gegner, gegen die der Song so abgeschnitten hat; null: gegen alle zusammen */
   againstRating: number | null;
   won: number;
   drawn: number;

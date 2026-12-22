@@ -538,8 +538,8 @@ function SuggestionList({ entries, songsById, onOpen }: SuggestionListProps) {
     <section className="compare-suggestions" aria-labelledby="compare-suggestions-title">
       <h2 id="compare-suggestions-title">Vorschläge für andere Sterne</h2>
       <p className="field-hint">
-        Gewinnt ein Song nach mindestens {SUGGEST_AFTER} Vergleichen die meisten gegen die nächsthöhere Stufe oder verliert er
-        die meisten gegen die nächstniedrigere, schlägt die App andere Sterne vor. Songs ohne Sterne bekommen nach{' '}
+        Einen Stern mehr schlägt die App vor, wenn ein Song nach mindestens {SUGGEST_AFTER} Vergleichen fast alle gewonnen hat
+        oder die meisten gegen die nächsthöhere Stufe, im umgekehrten Fall einen weniger. Songs ohne Sterne bekommen nach{' '}
         {SUGGEST_AFTER} Vergleichen eine Stufe vorgeschlagen.
       </p>
       <ul className="note-list">

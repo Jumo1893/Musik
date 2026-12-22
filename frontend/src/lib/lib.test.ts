@@ -1060,6 +1060,11 @@ describe('Vergleichen', () => {
     expect(describeSuggestion({ rating: 3, againstRating: 3, won: 1, drawn: 1, lost: 3 }, 4)).toBe(
       'verliert 3 von 5 Vergleichen gegen Songs mit 3 Sternen, 1× gleich gern',
     );
+    // Hat er fast alle gewonnen oder verloren, zählen die Gegner aller Stufen.
+    expect(describeSuggestion({ rating: 5, againstRating: null, won: 4, drawn: 1, lost: 0 }, 4)).toBe(
+      'gewinnt 4 von 5 Vergleichen, 1× gleich gern',
+    );
+    expect(describeSuggestion({ rating: 3, againstRating: null, won: 0, drawn: 0, lost: 6 }, 4)).toBe('verliert 6 von 6 Vergleichen');
     expect(describeSuggestion({ rating: 4, againstRating: null, won: 3, drawn: 0, lost: 2 }, null)).toBe(
       '3 von 5 Vergleichen gewonnen',
     );

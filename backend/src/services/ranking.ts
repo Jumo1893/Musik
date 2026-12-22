@@ -43,6 +43,12 @@ export const HALF_LIFE_DAYS = 182.5;
 const TIE_TOLERANCE = 0.002;
 /** Ab so vielen Vergleichen schlägt die App andere bzw. erste Sterne vor. */
 export const SUGGEST_AFTER = 5;
+/**
+ * Ab diesem Anteil hat ein Song „fast alle“ Vergleiche gewonnen oder verloren: Bei fünf darf einer
+ * „gleich gern“ sein, bei zehn einer anders ausgehen. Knapp unter 0,9, weil ein neues „gleich gern“
+ * etwas mehr wiegt als ältere Siege.
+ */
+const SWEEP_SHARE = 0.88;
 /** Der stärkste Song einer Stufe zählt im Generator um so viel mehr als seine Sterne, der schwächste um so viel weniger. */
 export const RANK_SPREAD = 0.45;
 
@@ -178,9 +184,11 @@ function ratingFor(strength: number): number {
 }
 
 /**
- * Andere Sterne schlägt die App vor, wenn ein Song nach mindestens fünf Vergleichen gegen die
- * nächsthöhere Stufe die meisten gewinnt oder gegen die nächstniedrigere die meisten verliert.
- * Ein Song ohne Sterne bekommt nach fünf Vergleichen die Stufe, zu der seine Stärke passt.
+ * Eine Stufe höher schlägt die App vor, wenn ein Song nach mindestens fünf Vergleichen gegen die
+ * nächsthöhere Stufe die meisten gewinnt. Hat er dort noch nicht so viele, genügt es, dass er
+ * bisher fast alle Vergleiche gewonnen hat; Siege gegen Songs mit weniger Sternen sind normal und
+ * reichen allein nicht. Tiefer geht es entsprechend. Ein Song ohne Sterne bekommt nach fünf
+ * Vergleichen die Stufe, zu der seine Stärke passt.
  */
 function suggestionFor(
   song: RankingSong,
@@ -198,11 +206,17 @@ function suggestionFor(
   for (const direction of [1, -1] as const) {
     const neighbor = song.rating + direction;
     if (neighbor < 1 || neighbor > 5) continue;
-    const against = edges.filter((edge) => ratings.get(edge.opponent) === neighbor);
-    if (against.length < SUGGEST_AFTER) continue;
-    const { won, drawn, lost, share } = tallyOf(against);
-    // Höher: die meisten gegen die nächsthöhere Stufe gewonnen; tiefer: die meisten gegen die nächstniedrigere verloren.
-    if (direction === 1 ? share > 0.5 : share < 0.5) candidates.push({ rating: neighbor, againstRating: neighbor, won, drawn, lost });
+    // So viele Stufen liegt der Gegner in dieser Richtung; einer ohne Sterne zählt wie einer der eigenen Stufe.
+    const distance = (edge: Edge) => ((ratings.get(edge.opponent) ?? song.rating!) - song.rating!) * direction;
+    const neighbors = edges.filter((edge) => distance(edge) === 1);
+    const direct = neighbors.length >= SUGGEST_AFTER;
+    if (!direct && edges.filter((edge) => distance(edge) >= 0).length < SUGGEST_AFTER) continue;
+    const { won, drawn, lost, share } = tallyOf(direct ? neighbors : edges);
+    // Anteil der Vergleiche, die für diese Richtung sprechen: gewonnene nach oben, verlorene nach unten
+    const support = direction === 1 ? share : 1 - share;
+    if (direct ? support > 0.5 : support >= SWEEP_SHARE) {
+      candidates.push({ rating: neighbor, againstRating: direct ? neighbor : null, won, drawn, lost });
+    }
   }
   // Zeigen die Vergleiche in beide Richtungen, ist nichts klar.
   return candidates.length === 1 ? candidates[0]! : null;

@@ -217,9 +217,60 @@ describe('Vorschläge für andere Sterne', () => {
     assert.equal(rankSongs(songs, comparisons, NOW).get(10)!.suggestion, null);
   });
 
-  test('Vergleiche innerhalb der eigenen Stufe ändern die Sterne nicht', () => {
-    const comparisons = [11, 12, 13, 14, 15].map((loser) => beat(10, loser));
-    assert.equal(rankSongs(songs, comparisons, NOW).get(10)!.suggestion, null);
+  const suggestionOf = (id: number, comparisons: ComparisonRecord[], library: RankingSong[] = songs) =>
+    rankSongs(library, comparisons, NOW).get(id)!.suggestion;
+
+  test('gewinnt ein Song in seiner Stufe alle Vergleiche, schlägt die App einen Stern mehr vor, verliert er alle, einen weniger', () => {
+    const others = [11, 12, 13, 14, 15];
+    const wins = others.map((other) => beat(10, other));
+    const losses = others.map((other) => beat(other, 10));
+    assert.deepEqual(suggestionOf(10, wins), { rating: 5, againstRating: null, won: 5, drawn: 0, lost: 0 });
+    assert.deepEqual(suggestionOf(10, losses), { rating: 3, againstRating: null, won: 0, drawn: 0, lost: 5 });
+    // Die Gegner haben je einen Vergleich, und vor dem fünften gibt es keinen Vorschlag.
+    for (const other of others) assert.equal(suggestionOf(other, wins), null);
+    assert.equal(suggestionOf(10, wins.slice(1)), null);
+    assert.equal(suggestionOf(10, losses.slice(1)), null);
+  });
+
+  test('fast alle genügen: bei fünf Vergleichen darf einer „gleich gern“ sein, bei zehn einer verloren', () => {
+    const wins = (count: number, ago = 0) => Array.from({ length: count }, (_, index) => beat(10, 11 + (index % 5), ago));
+    // Auch wenn das „gleich gern“ neuer ist als die Siege und deshalb etwas mehr zählt
+    assert.deepEqual(suggestionOf(10, [...wins(4, 30), tie(10, 15)]), { rating: 5, againstRating: null, won: 4, drawn: 1, lost: 0 });
+    assert.equal(suggestionOf(10, [...wins(9), beat(15, 10)])?.rating, 5);
+    assert.equal(suggestionOf(10, [...wins(3), tie(10, 14), tie(10, 15)]), null);
+    assert.equal(suggestionOf(10, [...wins(5), beat(15, 10)]), null);
+  });
+
+  test('Siege gegen Songs mit weniger Sternen sind normal und zählen nicht als Grund, gegen solche ohne Sterne schon', () => {
+    const withNew = [...songs, ...level(null, 50, 2)];
+    const againstLower = [1, 2, 3, 4, 5].map((other) => beat(10, other));
+    assert.equal(suggestionOf(10, againstLower), null);
+    const withinLevel = [11, 12, 13].map((other) => beat(10, other));
+    assert.equal(suggestionOf(10, [...againstLower, ...withinLevel]), null);
+    assert.equal(suggestionOf(10, [...withinLevel, beat(10, 50), beat(10, 51)], withNew)?.rating, 5);
+    // Eine Niederlage gegen einen Song mit weniger Sternen spricht aber gegen einen Aufstieg.
+    assert.equal(suggestionOf(10, [...[11, 12, 13, 14, 15].map((other) => beat(10, other)), beat(1, 10)]), null);
+  });
+
+  test('gibt es genug direkte Vergleiche mit der Nachbarstufe, entscheiden sie allein', () => {
+    const withinLevel = Array.from({ length: 30 }, (_, index) => beat(10, 11 + (index % 5)));
+    const direct = [beat(10, 20), beat(10, 21), beat(22, 10), beat(23, 10), beat(24, 10)];
+    assert.equal(suggestionOf(10, [...withinLevel, ...direct.slice(0, 4)])?.rating, 5);
+    assert.equal(suggestionOf(10, [...withinLevel, ...direct]), null);
+  });
+
+  test('ein übernommener Vorschlag wird nicht gleich wieder umgekehrt', () => {
+    // Song 10 hat alle in der alten Stufe geschlagen, jetzt hat er 5 Sterne und verliert dort alles.
+    const promoted = songs.map((song) => (song.id === 10 ? { id: 10, rating: 5 } : song));
+    const wins = [11, 12, 13, 14, 15].map((other) => beat(10, other));
+    assert.equal(suggestionOf(10, wins, promoted), null);
+    assert.equal(suggestionOf(10, [...wins, ...[20, 21, 22, 23, 24].map((other) => beat(other, 10))], promoted), null);
+  });
+
+  test('mehr als 5 Sterne und weniger als einen gibt es nicht', () => {
+    const edge = [...level(5, 1, 6), ...level(1, 10, 6)];
+    assert.equal(suggestionOf(1, [2, 3, 4, 5, 6].map((other) => beat(1, other)), edge), null);
+    assert.equal(suggestionOf(10, [11, 12, 13, 14, 15].map((other) => beat(other, 10)), edge), null);
   });
 
   test('ein Song ohne Sterne bekommt nach fünf Vergleichen eine Stufe vorgeschlagen', () => {
