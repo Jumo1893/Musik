@@ -46,6 +46,27 @@ export async function insertComparison(db: Queryable, input: ComparisonInput): P
   return toComparison(rows[0]!);
 }
 
+/** Alle Vergleiche eines Songs, der jüngste zuerst. Eine geänderte Antwort behält ihre Stelle. */
+export async function loadComparisonsOf(db: Queryable, songId: number): Promise<Comparison[]> {
+  const { rows } = await db.query<ComparisonRow>(
+    `SELECT ${COLUMNS} FROM comparisons WHERE left_song_id = $1 OR right_song_id = $1 ORDER BY id DESC`,
+    [songId],
+  );
+  return rows.map(toComparison);
+}
+
+/**
+ * Ändert eine Antwort. Sie zählt danach wie eine von heute, denn sie sagt, welchen Song man jetzt
+ * lieber hört. null, wenn es den Vergleich nicht gibt.
+ */
+export async function updateComparison(db: Queryable, id: number, result: ComparisonResult): Promise<Comparison | null> {
+  const { rows } = await db.query<ComparisonRow>(
+    `UPDATE comparisons SET result = $2, created_at = now() WHERE id = $1 RETURNING ${COLUMNS}`,
+    [id, result],
+  );
+  return rows[0] ? toComparison(rows[0]) : null;
+}
+
 export async function deleteComparison(db: Queryable, id: number): Promise<boolean> {
   const result = await db.query('DELETE FROM comparisons WHERE id = $1', [id]);
   return (result.rowCount ?? 0) > 0;

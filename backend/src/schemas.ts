@@ -153,18 +153,31 @@ export const songPatchSchema = z.strictObject({
 
 export const COMPARISON_RESULTS = ['left', 'right', 'equal'] as const;
 
+const resultSchema = z.enum(COMPARISON_RESULTS, { error: 'Bitte angeben, welchen der beiden Songs du lieber hörst.' });
+
 /** Antwort auf „Welchen hörst du lieber?“ */
 export const comparisonInputSchema = z
   .object({
     leftSongId: idSchema,
     rightSongId: idSchema,
-    result: z.enum(COMPARISON_RESULTS, { error: 'Bitte angeben, welchen der beiden Songs du lieber hörst.' }),
+    result: resultSchema,
   })
   .refine((input) => input.leftSongId !== input.rightSongId, {
     message: 'Ein Song lässt sich nicht mit sich selbst vergleichen.',
     path: ['rightSongId'],
   });
 export type ComparisonInput = z.infer<typeof comparisonInputSchema>;
+
+/** Eine gespeicherte Antwort ändern; die beiden Songs bleiben, wie sie sind. */
+export const comparisonPatchSchema = z.strictObject({ result: resultSchema });
+
+/** Wessen Vergleiche gemeint sind (Abfrageparameter) */
+export const comparisonsQuerySchema = z.object({
+  songId: z
+    .string({ error: 'Bitte angeben, um welchen Song es geht.' })
+    .regex(/^[1-9]\d{0,8}$/, 'Bitte angeben, um welchen Song es geht.')
+    .transform(Number),
+});
 
 /** Höchstens so viele zuletzt gezeigte bzw. übersprungene Paare werden berücksichtigt. */
 const MAX_PAIRS = 200;

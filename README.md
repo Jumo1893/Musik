@@ -249,8 +249,9 @@ Eine neue Datei in `backend/migrations/` anlegen, zum Beispiel `004_meine_aender
 | `GET`, `POST /api/songs` · `GET`, `PUT`, `DELETE /api/songs/:id` | Songs |
 | `PATCH /api/songs/:id` | Einzelne Angaben ändern, bisher nur die Bewertung (`{ "rating": 1..5 }` oder `null`) |
 | `GET /api/comparisons/ranking` | Reihenfolge aus dem Vergleichen: Platz je Sternstufe (bei gleichem Stand geteilt, `place` bis `placeTo`), Bilanz (`won`, `drawn`, `lost`), Wert für den Generator, Vorschläge für andere Sterne; bei Songs ohne Sterne die Stufe, zu der die Vergleiche bisher passen (`estimatedRating`) |
+| `GET /api/comparisons?songId=…` | Alle Vergleiche eines Songs, der jüngste zuerst |
 | `GET /api/comparisons/next?recent=…&skipped=…` | Nächstes Paar zum Vergleichen; `recent` und `skipped` nennen zuletzt gezeigte bzw. übersprungene Paare als `12-34,56-78` (`{ "pair": null }`, wenn es nichts zu vergleichen gibt) |
-| `POST /api/comparisons` · `DELETE /api/comparisons/:id` | Antwort speichern (`{ leftSongId, rightSongId, result }` mit `left`, `right` oder `equal`) bzw. zurücknehmen |
+| `POST /api/comparisons` · `PATCH`, `DELETE /api/comparisons/:id` | Antwort speichern (`{ leftSongId, rightSongId, result }` mit `left`, `right` oder `equal`), ändern (`{ result }`; sie zählt dann wie eine von heute) bzw. löschen |
 | `GET /api/top5` | Top 5 aller Wochen mit einer Wahl, die jüngste zuerst (`weekStart` ist der Montag, `top` Platz 1 bis 5, `mentions` die Honorable Mentions) |
 | `PUT /api/top5/:week` | Top 5 einer Woche ersetzen, die Woche als Datum ihres Montags (`2026-11-23`): `{ top: [Song-IDs], mentions: [Song-IDs] }`, höchstens 5 und 10; leere Listen setzen die Woche zurück. Wochen, die noch nicht begonnen haben, lehnt die API ab |
 | `GET /api/top5/periods` | Von Hand angepasste Top 5 für Monat, Quartal und Jahr, der jüngste Zeitraum zuerst (`kind`: `month`, `quarter` oder `year`, `start`: sein erster Tag, dazu `top` und `mentions`). Alle anderen Zeiträume rechnet die Oberfläche aus den Wochen |

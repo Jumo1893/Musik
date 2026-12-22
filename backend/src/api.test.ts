@@ -580,6 +580,67 @@ describe('API', { skip: unavailable ?? false }, () => {
       assert.equal((await api('GET', '/api/comparisons/ranking')).body.comparisonCount, 0);
     });
 
+    test('zeigt die Vergleiche eines Songs, ändert Antworten und rechnet danach neu', async () => {
+      const a = await createSong({ title: 'A', artist: 'x', rating: 4 });
+      const b = await createSong({ title: 'B', artist: 'x', rating: 4 });
+      const c = await createSong({ title: 'C', artist: 'x', rating: 4 });
+      const history = async (songId: number) => {
+        const response = await api('GET', `/api/comparisons?songId=${songId}`);
+        assert.equal(response.status, 200);
+        return response.body.map((entry: Json) => [entry.id, entry.leftSongId, entry.rightSongId, entry.result]);
+      };
+      assert.deepEqual(await history(a.id), []);
+
+      // A steht mal links, mal rechts; der Vergleich ohne A gehört nicht dazu.
+      const first = (await compare(a.id, b.id, 'right')).body;
+      const second = (await compare(c.id, a.id, 'equal')).body;
+      const other = (await compare(b.id, c.id, 'left')).body;
+      assert.deepEqual(await history(a.id), [
+        [second.id, c.id, a.id, 'equal'],
+        [first.id, a.id, b.id, 'right'],
+      ]);
+      assert.equal((await rankingById()).get(a.id).place, 2);
+
+      const changed = await api('PATCH', `/api/comparisons/${first.id}`, { result: 'left' });
+      assert.equal(changed.status, 200, JSON.stringify(changed.body));
+      assert.deepEqual([changed.body.id, changed.body.leftSongId, changed.body.rightSongId], [first.id, a.id, b.id]);
+      assert.equal(changed.body.result, 'left');
+      // Die neue Antwort zählt wie eine von jetzt, behält in der Liste aber ihre Stelle.
+      assert.ok(Date.parse(changed.body.createdAt) > Date.parse(other.createdAt));
+      assert.deepEqual(await history(a.id), [
+        [second.id, c.id, a.id, 'equal'],
+        [first.id, a.id, b.id, 'left'],
+      ]);
+      const ranking = await rankingById();
+      assert.deepEqual([ranking.get(a.id).place, ranking.get(a.id).won, ranking.get(a.id).drawn, ranking.get(a.id).lost], [1, 1, 1, 0]);
+      assert.deepEqual([ranking.get(b.id).won, ranking.get(b.id).lost], [1, 1]);
+
+      assert.equal((await api('DELETE', `/api/comparisons/${first.id}`)).status, 204);
+      assert.deepEqual((await history(a.id)).map(([id]: number[]) => id), [second.id]);
+      assert.deepEqual((await history(b.id)).map(([id]: number[]) => id), [other.id]);
+    });
+
+    test('lehnt unsinnige Änderungen ab', async () => {
+      const a = await createSong({ title: 'A', artist: 'x', rating: 4 });
+      const b = await createSong({ title: 'B', artist: 'x', rating: 4 });
+      const { body: comparison } = await compare(a.id, b.id, 'left');
+
+      for (const query of ['', '?songId=', '?songId=abc', '?songId=0', '?songId=1&songId=2']) {
+        const response = await api('GET', `/api/comparisons${query}`);
+        assert.equal(response.status, 400, query);
+        assert.equal(response.body.fields.songId, 'Bitte angeben, um welchen Song es geht.');
+      }
+
+      const unknownResult = await api('PATCH', `/api/comparisons/${comparison.id}`, { result: 'beide' });
+      assert.equal(unknownResult.status, 400);
+      assert.equal(unknownResult.body.fields.result, 'Bitte angeben, welchen der beiden Songs du lieber hörst.');
+      // Die Songs eines Vergleichs lassen sich nicht austauschen.
+      assert.equal((await api('PATCH', `/api/comparisons/${comparison.id}`, { result: 'right', leftSongId: b.id })).status, 400);
+      assert.equal((await api('PATCH', '/api/comparisons/999999', { result: 'left' })).status, 404);
+      assert.equal((await api('PATCH', '/api/comparisons/abc', { result: 'left' })).status, 404);
+      assert.equal((await api('GET', `/api/comparisons?songId=${a.id}`)).body[0].result, 'left');
+    });
+
     test('lehnt unsinnige Vergleiche ab', async () => {
       const a = await createSong({ title: 'A', artist: 'x', rating: 4 });
       const b = await createSong({ title: 'B', artist: 'x', rating: 4 });

@@ -1,8 +1,14 @@
 import { Router } from 'express';
 import type { Pool } from '../db.ts';
 import { notFound, parseId } from '../errors.ts';
-import { comparisonInputSchema, nextPairQuerySchema } from '../schemas.ts';
-import { deleteComparison, insertComparison, loadRankingInput } from '../services/comparisonStore.ts';
+import { comparisonInputSchema, comparisonPatchSchema, comparisonsQuerySchema, nextPairQuerySchema } from '../schemas.ts';
+import {
+  deleteComparison,
+  insertComparison,
+  loadComparisonsOf,
+  loadRankingInput,
+  updateComparison,
+} from '../services/comparisonStore.ts';
 import { createRng } from '../services/generator.ts';
 import { choosePair, rankSongs, type SongPair } from '../services/ranking.ts';
 import type { RankingOverview } from '../types.ts';
@@ -15,6 +21,12 @@ const RECENT_STORED = 10;
 /** Vergleichen (E3): Welchen von zwei Songs hörst du lieber? */
 export function comparisonsRouter(pool: Pool): Router {
   const router = Router();
+
+  // GET /api/comparisons?songId=12 – mit welchen Songs dieser schon verglichen wurde, der jüngste Vergleich zuerst
+  router.get('/', async (req, res) => {
+    const { songId } = comparisonsQuerySchema.parse(req.query);
+    res.json(await loadComparisonsOf(pool, songId));
+  });
 
   // Reihenfolge aller Songs: Platz in der Stufe, Wert für den Generator, Vorschläge für andere Sterne.
   router.get('/ranking', async (_req, res) => {
@@ -45,7 +57,16 @@ export function comparisonsRouter(pool: Pool): Router {
     res.status(201).json(comparison);
   });
 
-  // Rückgängig: Der Vergleich zählt nicht mehr.
+  // Die Antwort nachträglich ändern
+  router.patch('/:id', async (req, res) => {
+    const id = parseId(req.params.id, COMPARISON);
+    const { result } = comparisonPatchSchema.parse(req.body);
+    const comparison = await updateComparison(pool, id, result);
+    if (!comparison) throw notFound(COMPARISON);
+    res.json(comparison);
+  });
+
+  // Löschen, auch zum Rückgängigmachen: Der Vergleich zählt nicht mehr.
   router.delete('/:id', async (req, res) => {
     const deleted = await deleteComparison(pool, parseId(req.params.id, COMPARISON));
     if (!deleted) throw notFound(COMPARISON);
