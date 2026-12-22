@@ -131,6 +131,13 @@ export function Top5Ranking({
             );
           })}
         </ol>
+
+        {lists.top.length >= TOP5_SIZE && (
+          <button type="button" className="button top5-add" onClick={() => setPicking(TOP5_SIZE - 1)}>
+            <Plus size={16} aria-hidden />
+            Song hinzufügen
+          </button>
+        )}
       </section>
 
       <section className="card top5-card top5-mentions" aria-labelledby="top5-mentions-title">
@@ -145,7 +152,7 @@ export function Top5Ranking({
         {lists.top.length < TOP5_SIZE ? (
           <p className="field-hint top5-mentions-note">Sobald alle fünf Plätze vergeben sind, kommen weitere Songs hierher.</p>
         ) : hasRoom(lists) ? (
-          <button type="button" className="button top5-add-mention" onClick={() => setPicking('mention')}>
+          <button type="button" className="button top5-add" onClick={() => setPicking('mention')}>
             <Plus size={16} aria-hidden />
             Honorable Mention hinzufügen
           </button>

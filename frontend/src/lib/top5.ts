@@ -31,7 +31,7 @@ export function splitRanking(ids: readonly number[]): Top5Lists {
   return { top: ids.slice(0, TOP5_SIZE), mentions: ids.slice(TOP5_SIZE, TOP5_SIZE + MAX_MENTIONS) };
 }
 
-/** Passt noch ein Song hinein? */
+/** Passt noch eine Honorable Mention hinein? */
 export function hasRoom(lists: Top5Lists): boolean {
   return rankingOf(lists).length < TOP5_SIZE + MAX_MENTIONS;
 }
@@ -48,19 +48,59 @@ export function shownTarget(lists: Top5Lists, target: Top5Target): Top5Target {
   return index < TOP5_SIZE ? index : 'mention';
 }
 
-/** Nach dem Einsortieren geht es auf dem nächsten Platz weiter – so füllt man die Liste der Reihe nach. */
-export function nextTarget(target: Top5Target): Top5Target {
-  return target !== 'mention' && target + 1 < TOP5_SIZE ? target + 1 : 'mention';
+/** Auf einen Platz der Top 5 geht immer noch ein Song, zu den Honorable Mentions nur, solange dort Platz ist. */
+export function canInsert(lists: Top5Lists, target: Top5Target): boolean {
+  return shownTarget(lists, target) !== 'mention' || hasRoom(lists);
+}
+
+/**
+ * Wohin der nächste Song kommt, wenn `lists` gerade einen auf `target` bekommt: auf den nächsten
+ * Platz, so füllt man die Liste der Reihe nach. Sind die Top 5 damit voll, geht es bei den Honorable
+ * Mentions weiter – der nächste Klick soll niemanden unbemerkt verdrängen.
+ */
+export function nextTarget(lists: Top5Lists, target: Top5Target): Top5Target {
+  const full = rankingOf(lists).length + 1 >= TOP5_SIZE;
+  return target === 'mention' || full ? 'mention' : target + 1;
 }
 
 /**
  * Setzt einen Song an eine Stelle der Rangliste (0 = Platz 1, ab 5 die Honorable Mentions). Alle
- * dahinter rücken eine Stelle nach unten – Platz 5 also zu den Honorable Mentions.
+ * dahinter rücken eine Stelle nach unten – Platz 5 also zu den Honorable Mentions. Sind es dort
+ * schon zehn, fällt die letzte heraus.
  */
 export function insertSong(lists: Top5Lists, songId: number, index: number): Top5Lists {
   const ids = rankingOf(lists).filter((id) => id !== songId);
   ids.splice(Math.max(0, Math.min(index, ids.length)), 0, songId);
   return splitRanking(ids);
+}
+
+/** Steht beim Vorausberechnen für den neuen Song; echte Songs haben IDs ab 1. */
+const NEW_SONG = 0;
+
+/** Sagt vor dem Einsortieren, was dabei mit den anderen Songs passiert; `titleOf` nennt ihre Titel. */
+export function describeInsert(lists: Top5Lists, target: Top5Target, titleOf: (songId: number) => string): string {
+  if (!canInsert(lists, target)) {
+    return 'Mehr als zehn Honorable Mentions gehen nicht. Wähle einen Platz in den Top 5 oder nimm erst eine heraus.';
+  }
+  const shown = shownTarget(lists, target);
+  if (shown === 'mention') return 'Kommt ans Ende der Honorable Mentions.';
+
+  const ids = rankingOf(lists);
+  const pushed = ids[shown];
+  if (pushed === undefined) return `Platz ${shown + 1} ist frei.`;
+
+  const after = insertSong(lists, NEW_SONG, shown);
+  const relegated = lists.top.find((id) => after.mentions.includes(id));
+  const dropped = ids.find((id) => !rankingOf(after).includes(id));
+  const quote = (id: number) => `„${titleOf(id)}“`;
+
+  let text: string;
+  if (relegated === pushed) text = `${quote(pushed)} rutscht von Platz 5 zu den Honorable Mentions.`;
+  else {
+    text = shown === ids.length - 1 ? `${quote(pushed)} rückt eine Stelle nach unten` : `${quote(pushed)} und alle dahinter rücken eine Stelle nach unten`;
+    text += relegated === undefined ? '.' : `, ${quote(relegated)} von Platz 5 zu den Honorable Mentions.`;
+  }
+  return dropped === undefined ? text : `${text} Dafür fällt ${quote(dropped)} ganz heraus, denn mehr als zehn gehen dort nicht.`;
 }
 
 /** Tauscht einen Song mit seinem Nachbarn darüber (-1) oder darunter (1), auch über Platz 5 hinweg. */

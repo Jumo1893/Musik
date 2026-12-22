@@ -51,6 +51,8 @@ import {
 } from './ranking.ts';
 import { librarySuggestions, type SuggestionTarget } from './suggestions.ts';
 import {
+  canInsert,
+  describeInsert,
   describeMovement,
   hasRoom,
   insertSong,
@@ -1161,9 +1163,45 @@ describe('Top 5', () => {
     expect(shownTarget(partial, 'mention')).toBe(2);
     expect(shownTarget(full, 'mention')).toBe('mention');
     expect(insertSong(partial, 9, targetIndex(partial, 4))).toEqual({ top: [1, 2, 9], mentions: [] });
-    expect(nextTarget(0)).toBe(1);
-    expect(nextTarget(4)).toBe('mention');
-    expect(nextTarget('mention')).toBe('mention');
+  });
+
+  test('nach dem Einsortieren geht es der Reihe nach weiter, bei vollen Top 5 mit den Honorable Mentions', () => {
+    expect(nextTarget({ top: [], mentions: [] }, 0)).toBe(1);
+    expect(nextTarget({ top: [1, 2], mentions: [] }, 0)).toBe(1);
+    // Mit diesem Song sind alle fünf Plätze vergeben.
+    expect(nextTarget({ top: [1, 2, 3, 4], mentions: [] }, 1)).toBe('mention');
+    expect(nextTarget({ top: [1, 2, 3, 4, 5], mentions: [] }, 1)).toBe('mention');
+    expect(nextTarget({ top: [1, 2, 3, 4, 5], mentions: [6] }, 'mention')).toBe('mention');
+  });
+
+  test('sagt vor dem Einsortieren, was mit den anderen passiert', () => {
+    const titleOf = (id: number) => `Song ${id}`;
+    const full = { top: [1, 2, 3, 4, 5], mentions: [6] };
+    expect(describeInsert(full, 1, titleOf)).toBe(
+      '„Song 2“ und alle dahinter rücken eine Stelle nach unten, „Song 5“ von Platz 5 zu den Honorable Mentions.',
+    );
+    expect(describeInsert(full, 4, titleOf)).toBe('„Song 5“ rutscht von Platz 5 zu den Honorable Mentions.');
+    expect(describeInsert(full, 'mention', titleOf)).toBe('Kommt ans Ende der Honorable Mentions.');
+
+    const partial = { top: [1, 2, 3], mentions: [] };
+    expect(describeInsert(partial, 3, titleOf)).toBe('Platz 4 ist frei.');
+    expect(describeInsert(partial, 0, titleOf)).toBe('„Song 1“ und alle dahinter rücken eine Stelle nach unten.');
+    expect(describeInsert(partial, 2, titleOf)).toBe('„Song 3“ rückt eine Stelle nach unten.');
+  });
+
+  test('in die Top 5 geht immer noch ein Song, auch bei zehn Honorable Mentions – dann fällt die letzte heraus', () => {
+    const titleOf = (id: number) => `Song ${id}`;
+    const packed = splitRanking(Array.from({ length: 15 }, (_, index) => index + 1));
+    expect([canInsert(packed, 0), canInsert(packed, 4), canInsert(packed, 'mention')]).toEqual([true, true, false]);
+    expect(insertSong(packed, 99, 4)).toEqual({ top: [1, 2, 3, 4, 99], mentions: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14] });
+    expect(describeInsert(packed, 4, titleOf)).toBe(
+      '„Song 5“ rutscht von Platz 5 zu den Honorable Mentions. Dafür fällt „Song 15“ ganz heraus, denn mehr als zehn gehen dort nicht.',
+    );
+    expect(describeInsert(packed, 'mention', titleOf)).toBe(
+      'Mehr als zehn Honorable Mentions gehen nicht. Wähle einen Platz in den Top 5 oder nimm erst eine heraus.',
+    );
+    // Mit neun ist noch Platz für eine.
+    expect(canInsert(splitRanking(Array.from({ length: 14 }, (_, index) => index + 1)), 'mention')).toBe(true);
   });
 
   test('verschieben tauscht mit dem Nachbarn, auch über die Grenze nach Platz 5', () => {

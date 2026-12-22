@@ -2,6 +2,8 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { stopPreview } from '../lib/preview.ts';
 import {
+  canInsert,
+  describeInsert,
   hasRoom,
   nextTarget,
   pickerEntries,
@@ -36,8 +38,9 @@ interface Top5PickerDialogProps {
 }
 
 /**
- * Songs für die Top 5 auswählen und gleich einsortieren. Bleibt offen, damit man die Liste der
- * Reihe nach füllen kann: Nach jedem Song geht es auf dem nächsten Platz weiter.
+ * Songs für die Top 5 auswählen und gleich einsortieren, auch wenn alle Plätze vergeben sind: Die
+ * Platzwahl zeigt, wer gerade wo steht und was mit ihm passiert. Bleibt offen, damit man die Liste
+ * der Reihe nach füllen kann.
  */
 export function Top5PickerDialog({
   songs,
@@ -55,7 +58,7 @@ export function Top5PickerDialog({
 
   const ranking = rankingOf(lists);
   const shown = shownTarget(lists, target);
-  const room = hasRoom(lists);
+  const possible = canInsert(lists, target);
   // Platz 1 bis zum nächsten freien; Honorable Mentions erst, wenn alle fünf Plätze vergeben sind
   const places = Math.min(ranking.length + 1, TOP5_SIZE);
 
@@ -69,16 +72,8 @@ export function Top5PickerDialog({
     [songs, text, lists, suggestions, rankings],
   );
 
-  const songTitle = (id: number | undefined) => songs.find((song) => song.id === id)?.title;
-  const targetHint = (() => {
-    if (!room) return 'Die Liste ist voll: fünf Plätze und zehn Honorable Mentions. Entferne erst einen Song.';
-    if (shown === 'mention') return 'Hinten an die Honorable Mentions.';
-    if (shown === ranking.length) return `Auf den freien Platz ${shown + 1}.`;
-    const occupant = songTitle(ranking[shown]);
-    return `Auf Platz ${shown + 1} – ${occupant ? `„${occupant}“` : 'der bisherige Song'} und alle dahinter rücken eine Stelle nach unten${
-      ranking.length >= TOP5_SIZE ? ', Platz 5 zu den Honorable Mentions' : ''
-    }.`;
-  })();
+  const titles = useMemo(() => new Map(songs.map((song) => [song.id, song.title])), [songs]);
+  const titleOf = (id: number) => titles.get(id) ?? 'unbekannter Song';
 
   // Was hier läuft, endet mit dem Dialog und beim Wählen – dann verschwindet die Zeile samt Knopf.
   useEffect(() => stopPreview, []);
@@ -86,7 +81,7 @@ export function Top5PickerDialog({
   function add(song: Song) {
     stopPreview();
     onAdd(song.id, shown);
-    setTarget(nextTarget(shown));
+    setTarget(nextTarget(lists, shown));
   }
 
   const placeName = shown === 'mention' ? 'als Honorable Mention' : `auf Platz ${shown + 1}`;
@@ -104,28 +99,37 @@ export function Top5PickerDialog({
     >
       <div className="top5-target">
         <span className="field-label" id={targetId}>
-          Einsortieren auf
+          Auf welchen Platz soll der neue Song?
         </span>
         <div className="top5-target-options" role="group" aria-labelledby={targetId}>
-          {Array.from({ length: places }, (_, index) => (
-            <button
-              key={index}
-              type="button"
-              aria-pressed={shown === index}
-              aria-label={`Platz ${index + 1}`}
-              onClick={() => setTarget(index)}
-            >
-              {index + 1}
-            </button>
-          ))}
+          {Array.from({ length: places }, (_, index) => {
+            const occupant = ranking[index];
+            return (
+              <button
+                key={index}
+                type="button"
+                aria-pressed={shown === index}
+                aria-label={`Platz ${index + 1}, ${occupant === undefined ? 'frei' : `jetzt ${titleOf(occupant)}`}`}
+                onClick={() => setTarget(index)}
+              >
+                <span className="top5-target-place">{index + 1}</span>
+                <span className="top5-target-song">{occupant === undefined ? 'frei' : titleOf(occupant)}</span>
+              </button>
+            );
+          })}
           {ranking.length >= TOP5_SIZE && (
-            <button type="button" aria-pressed={shown === 'mention'} onClick={() => setTarget('mention')}>
-              Honorable Mention
+            <button
+              type="button"
+              aria-pressed={shown === 'mention'}
+              disabled={!hasRoom(lists)}
+              onClick={() => setTarget('mention')}
+            >
+              <span className="top5-target-song">Honorable Mention</span>
             </button>
           )}
         </div>
         <p className="field-hint" role="status">
-          {targetHint}
+          {describeInsert(lists, target, titleOf)}
         </p>
       </div>
 
@@ -165,12 +169,12 @@ export function Top5PickerDialog({
               <button
                 type="button"
                 className="button button-small"
-                disabled={!room}
+                disabled={!possible}
                 aria-label={`${song.title} von ${song.artist} ${placeName} setzen`}
                 onClick={() => add(song)}
               >
                 <Plus size={14} aria-hidden />
-                Wählen
+                {shown === 'mention' ? 'Mention' : `Platz ${shown + 1}`}
               </button>
               <SongPreviewVideo song={song} />
             </li>
